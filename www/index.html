@@ -1,0 +1,5125 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#050814" />
+    <title>NOVA CORE: Đấu Trường Phản Xạ</title>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <style>
+      :root {
+        --safe-top: env(safe-area-inset-top, 0px);
+        --safe-bottom: env(safe-area-inset-bottom, 0px);
+        --safe-left: env(safe-area-inset-left, 0px);
+        --safe-right: env(safe-area-inset-right, 0px);
+        --cyan: #22d3ee;
+        --blue: #3b82f6;
+        --rose: #fb7185;
+        --gold: #facc15;
+        --panel: rgba(10, 16, 34, 0.92);
+        --border: rgba(56, 189, 248, 0.28);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        touch-action: none;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        overscroll-behavior: none;
+        background: #050814;
+        color: #f8fafc;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+          Arial, sans-serif;
+      }
+
+      #app-root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+      }
+
+      /* Animated Lobby Background Canvas */
+      canvas#lobbyCanvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 1;
+      }
+
+      /* Gameplay Arena Canvas */
+      canvas#arenaCanvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 2;
+        display: none;
+      }
+
+      canvas#arenaCanvas.active {
+        display: block;
+      }
+
+      /* =========================================================
+     SCENES SYSTEM (LOBBY, 1P SETUP, 2P MULTIPLAYER, SETTINGS)
+  ========================================================= */
+      .scene {
+        position: absolute;
+        inset: 0;
+        z-index: 20;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: calc(14px + var(--safe-top)) calc(16px + var(--safe-right))
+          calc(14px + var(--safe-bottom)) calc(16px + var(--safe-left));
+        overflow-y: auto;
+        touch-action: pan-y;
+      }
+
+      .scene.active {
+        display: flex;
+      }
+
+      .scene * {
+        touch-action: manipulation;
+      }
+
+      .card-panel {
+        width: 100%;
+        max-width: 520px;
+        background: var(--panel);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 20px;
+        box-shadow:
+          0 24px 60px rgba(0, 0, 0, 0.78),
+          0 0 36px rgba(34, 211, 238, 0.14);
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        max-height: 92vh;
+        overflow-y: auto;
+      }
+
+      /* Lobby Styling */
+      .lobby-emblem {
+        width: 74px;
+        height: 74px;
+        margin: 0 auto;
+        border-radius: 22px;
+        background: radial-gradient(
+          circle at 30% 30%,
+          #38bdf8,
+          #1d4ed8 65%,
+          #090d16 100%
+        );
+        border: 2px solid #7dd3fc;
+        box-shadow: 0 0 28px rgba(56, 189, 248, 0.55);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2.1rem;
+        animation: pulseCore 2.6s infinite ease-in-out;
+      }
+
+      @keyframes pulseCore {
+        0%,
+        100% {
+          transform: scale(1);
+          box-shadow: 0 0 24px rgba(56, 189, 248, 0.5);
+        }
+        50% {
+          transform: scale(1.06);
+          box-shadow: 0 0 38px rgba(56, 189, 248, 0.85);
+        }
+      }
+
+      .brand-title {
+        text-align: center;
+        font-size: clamp(1.55rem, 5vw, 2.05rem);
+        font-weight: 900;
+        letter-spacing: 0.05em;
+        background: linear-gradient(90deg, #38bdf8, #818cf8, #fb7185);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+
+      .brand-sub {
+        text-align: center;
+        font-size: 0.78rem;
+        color: #94a3b8;
+        margin-top: -8px;
+      }
+
+      .profile-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        padding: 8px 12px;
+        border-radius: 14px;
+      }
+
+      .callsign-input {
+        background: rgba(2, 6, 23, 0.75);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        color: #f8fafc;
+        padding: 7px 10px;
+        border-radius: 9px;
+        font-size: 0.84rem;
+        font-weight: 700;
+        width: 145px;
+        outline: none;
+        user-select: text;
+        -webkit-user-select: text;
+      }
+
+      .wins-pill {
+        font-size: 0.78rem;
+        font-weight: 800;
+        color: #fde047;
+        background: rgba(250, 204, 21, 0.14);
+        border: 1px solid rgba(250, 204, 21, 0.35);
+        padding: 5px 10px;
+        border-radius: 99px;
+      }
+
+      .menu-btn {
+        width: 100%;
+        padding: 14px 16px;
+        border-radius: 15px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(30, 41, 59, 0.78);
+        color: #f8fafc;
+        font-size: 0.95rem;
+        font-weight: 800;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        transition:
+          transform 0.12s ease,
+          background 0.15s ease;
+      }
+
+      .menu-btn:active {
+        transform: scale(0.98);
+      }
+
+      .menu-btn.primary {
+        background: linear-gradient(135deg, #0284c7, #2563eb);
+        border-color: #38bdf8;
+        box-shadow: 0 8px 24px rgba(2, 132, 199, 0.4);
+      }
+
+      .menu-btn.multi {
+        background: linear-gradient(135deg, #7c3aed, #db2777);
+        border-color: #f472b6;
+        box-shadow: 0 8px 24px rgba(219, 39, 119, 0.32);
+      }
+
+      .menu-btn small {
+        font-size: 0.72rem;
+        font-weight: 600;
+        opacity: 0.85;
+      }
+
+      /* Scene Header */
+      .scene-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 8px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      }
+
+      .scene-title {
+        font-size: 1.12rem;
+        font-weight: 900;
+        color: #38bdf8;
+        letter-spacing: 0.03em;
+      }
+
+      .btn-back {
+        background: rgba(30, 41, 59, 0.9);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        color: #e2e8f0;
+        padding: 6px 12px;
+        border-radius: 10px;
+        font-size: 0.78rem;
+        font-weight: 800;
+        cursor: pointer;
+      }
+
+      /* Setup Sections & Option Grids */
+      .sec-box {
+        background: rgba(15, 23, 42, 0.72);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 14px;
+        padding: 11px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .sec-title {
+        font-size: 0.8rem;
+        font-weight: 800;
+        color: #cbd5e1;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .grid-4 {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+      }
+      .grid-5 {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 5px;
+      }
+
+      .opt-btn {
+        background: rgba(2, 6, 23, 0.7);
+        border: 1px solid rgba(148, 163, 184, 0.24);
+        color: #cbd5e1;
+        padding: 8px 6px;
+        border-radius: 10px;
+        font-size: 0.76rem;
+        font-weight: 800;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        text-align: center;
+      }
+
+      .opt-btn small {
+        font-size: 0.63rem;
+        font-weight: 600;
+        color: #94a3b8;
+      }
+
+      .opt-btn.active {
+        background: linear-gradient(
+          135deg,
+          rgba(6, 182, 212, 0.32),
+          rgba(37, 99, 235, 0.36)
+        );
+        border-color: #38bdf8;
+        color: #ffffff;
+        box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+      }
+
+      .opt-btn.active small {
+        color: #bae6fd;
+      }
+
+      /* Multiplayer Tabs */
+      .tab-bar {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+      }
+
+      .tab-btn {
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #94a3b8;
+        padding: 8px 4px;
+        border-radius: 10px;
+        font-size: 0.71rem;
+        font-weight: 800;
+        cursor: pointer;
+      }
+
+      .tab-btn.active {
+        background: rgba(124, 58, 237, 0.32);
+        border-color: #c084fc;
+        color: #ffffff;
+      }
+
+      .mp-pane {
+        display: none;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .mp-pane.active {
+        display: flex;
+      }
+
+      .room-code-box {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: rgba(2, 6, 23, 0.85);
+        border: 1px dashed #38bdf8;
+        padding: 10px 14px;
+        border-radius: 12px;
+      }
+
+      .room-code-digits {
+        font-size: 1.7rem;
+        font-weight: 900;
+        letter-spacing: 0.22em;
+        color: #38bdf8;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .code-input {
+        width: 100%;
+        background: rgba(2, 6, 23, 0.85);
+        border: 1px solid #c084fc;
+        color: #ffffff;
+        font-size: 1.4rem;
+        font-weight: 900;
+        letter-spacing: 0.25em;
+        text-align: center;
+        padding: 10px;
+        border-radius: 12px;
+        outline: none;
+        user-select: text;
+        -webkit-user-select: text;
+      }
+
+      .sdp-textarea {
+        width: 100%;
+        height: 62px;
+        background: rgba(2, 6, 23, 0.85);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        color: #bae6fd;
+        font-size: 0.68rem;
+        font-family: monospace;
+        padding: 7px;
+        border-radius: 9px;
+        resize: none;
+        user-select: text;
+        -webkit-user-select: text;
+      }
+
+      .status-pill {
+        font-size: 0.76rem;
+        font-weight: 700;
+        padding: 8px 12px;
+        border-radius: 10px;
+        background: rgba(30, 41, 59, 0.9);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: #fde047;
+        text-align: center;
+      }
+
+      /* Sliders & Rows */
+      .row-between {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      input[type="range"] {
+        width: 135px;
+        accent-color: #38bdf8;
+        height: 22px;
+      }
+
+      .mini-btn {
+        background: #1e293b;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        color: #f8fafc;
+        padding: 7px 11px;
+        border-radius: 9px;
+        font-size: 0.74rem;
+        font-weight: 800;
+        cursor: pointer;
+      }
+
+      .mini-btn.accent {
+        background: linear-gradient(135deg, #0284c7, #2563eb);
+        border-color: #38bdf8;
+      }
+
+      .mini-btn.danger {
+        background: rgba(225, 29, 72, 0.25);
+        border-color: #fb7185;
+        color: #fecdd3;
+      }
+
+      .action-launch-btn {
+        width: 100%;
+        padding: 13px;
+        border-radius: 14px;
+        border: none;
+        background: linear-gradient(135deg, #06b6d4, #2563eb);
+        color: #ffffff;
+        font-size: 0.95rem;
+        font-weight: 900;
+        letter-spacing: 0.04em;
+        cursor: pointer;
+        box-shadow: 0 8px 24px rgba(6, 182, 212, 0.4);
+      }
+
+      .action-launch-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      /* Sensitivity Live Preview Dial */
+      .sens-preview-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: rgba(2, 6, 23, 0.65);
+        padding: 7px 10px;
+        border-radius: 10px;
+      }
+
+      .sens-dial {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 2px solid #38bdf8;
+        position: relative;
+        flex-shrink: 0;
+      }
+
+      .sens-needle {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 14px;
+        height: 3px;
+        background: #facc15;
+        transform-origin: 0 50%;
+        border-radius: 2px;
+      }
+
+      /* =========================================================
+     GAMEPLAY HUD & VIRTUAL TWIN-STICK CONTROLS
+  ========================================================= */
+      #gameplay-ui {
+        position: absolute;
+        inset: 0;
+        z-index: 10;
+        pointer-events: none;
+        display: none;
+      }
+
+      #gameplay-ui.active {
+        display: block;
+      }
+
+      .top-hud {
+        position: absolute;
+        top: calc(8px + var(--safe-top));
+        left: calc(10px + var(--safe-left));
+        right: calc(10px + var(--safe-right));
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .hud-side {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        width: 37vw;
+        max-width: 270px;
+      }
+
+      .hud-side.right {
+        align-items: flex-end;
+      }
+
+      .hud-card {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: rgba(8, 13, 28, 0.85);
+        backdrop-filter: blur(8px);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        padding: 5px 9px;
+        border-radius: 13px;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      }
+
+      .hud-side.right .hud-card {
+        flex-direction: row-reverse;
+        text-align: right;
+      }
+
+      .win-badge {
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        font-size: 1.15rem;
+        font-weight: 900;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      .hud-side.left .win-badge {
+        background: rgba(34, 211, 238, 0.2);
+        color: #22d3ee;
+        border: 1px solid rgba(34, 211, 238, 0.45);
+      }
+
+      .hud-side.right .win-badge {
+        background: rgba(251, 113, 133, 0.2);
+        color: #fb7185;
+        border: 1px solid rgba(251, 113, 133, 0.45);
+      }
+
+      .hud-info {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .hud-name-line {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.69rem;
+        font-weight: 800;
+        color: #e2e8f0;
+        gap: 4px;
+      }
+
+      .hud-side.right .hud-name-line {
+        flex-direction: row-reverse;
+      }
+
+      .hp-bar-bg {
+        width: 100%;
+        height: 7px;
+        background: rgba(30, 41, 59, 0.95);
+        border-radius: 99px;
+        overflow: hidden;
+        position: relative;
+      }
+
+      .hp-bar-fill {
+        height: 100%;
+        transition: width 0.12s ease-out;
+      }
+
+      .hud-side.left .hp-bar-fill {
+        background: linear-gradient(90deg, #0284c7, #22d3ee);
+      }
+
+      .hud-side.right .hp-bar-fill {
+        background: linear-gradient(90deg, #e11d48, #fb7185);
+        margin-left: auto;
+      }
+
+      .shield-bar-fill {
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 100%;
+        background: #facc15;
+      }
+
+      .hud-side.right .shield-bar-fill {
+        left: auto;
+        right: 0;
+      }
+
+      .skill-line {
+        font-size: 0.64rem;
+        font-weight: 700;
+        color: #94a3b8;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .skill-line.armed {
+        color: #fde047;
+      }
+
+      /* Liên Quân Mobile-style Active Buff Status Strip */
+      .buff-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+
+      .hud-side.right .buff-strip {
+        justify-content: flex-end;
+      }
+
+      .buff-pill {
+        background: rgba(15, 23, 42, 0.92);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 7px;
+        padding: 2px 6px;
+        min-width: 64px;
+      }
+
+      .buff-pill-top {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.6rem;
+        font-weight: 800;
+        gap: 4px;
+      }
+
+      .buff-pill-bar {
+        width: 100%;
+        height: 2.5px;
+        background: rgba(255, 255, 255, 0.15);
+        border-radius: 99px;
+        overflow: hidden;
+        margin-top: 2px;
+      }
+
+      .buff-pill-fill {
+        height: 100%;
+      }
+
+      /* Center Top Cluster */
+      .hud-center {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        pointer-events: auto;
+      }
+
+      .hud-gear-btn {
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(56, 189, 248, 0.4);
+        color: #f8fafc;
+        padding: 6px 12px;
+        border-radius: 11px;
+        font-size: 0.78rem;
+        font-weight: 800;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      }
+
+      .maze-shift-pill {
+        font-size: 0.65rem;
+        font-weight: 800;
+        padding: 3px 9px;
+        border-radius: 99px;
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        color: #cbd5e1;
+        white-space: nowrap;
+      }
+
+      .maze-shift-pill.warn {
+        border-color: #facc15;
+        color: #fef08a;
+        background: rgba(113, 63, 18, 0.88);
+        animation: blinkWarn 0.5s infinite alternate;
+      }
+
+      @keyframes blinkWarn {
+        from {
+          transform: scale(1);
+        }
+        to {
+          transform: scale(1.07);
+        }
+      }
+
+      /* Floating Toast / Round End Overlay */
+      .round-overlay {
+        position: absolute;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: rgba(2, 6, 23, 0.55);
+        backdrop-filter: blur(4px);
+        pointer-events: auto;
+        z-index: 18;
+        padding: 16px;
+      }
+
+      .round-overlay.active {
+        display: flex;
+      }
+
+      .round-box {
+        background: rgba(15, 23, 42, 0.96);
+        border: 1px solid #38bdf8;
+        border-radius: 20px;
+        padding: 20px 24px;
+        text-align: center;
+        max-width: 360px;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        box-shadow: 0 18px 45px rgba(0, 0, 0, 0.75);
+      }
+
+      /* Virtual Twin-Stick Layer (Left Move + Right Aim/Skill ONLY) */
+      #stick-layer {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 14;
+      }
+
+      .stick-anchor {
+        position: absolute;
+        pointer-events: auto;
+        transform: translate(-50%, -50%);
+      }
+
+      .stick-ring {
+        width: 124px;
+        height: 124px;
+        border-radius: 50%;
+        background: radial-gradient(
+          circle,
+          rgba(15, 23, 42, 0.16) 0%,
+          rgba(15, 23, 42, 0.58) 100%
+        );
+        border: 2px solid rgba(255, 255, 255, 0.22);
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .stick-ring.move {
+        border-color: rgba(34, 211, 238, 0.48);
+      }
+
+      .stick-ring.aim {
+        border-color: rgba(251, 113, 133, 0.48);
+        transition:
+          border-color 0.2s ease,
+          box-shadow 0.2s ease;
+      }
+
+      .stick-ring.aim.armed {
+        border-color: #facc15;
+        box-shadow:
+          0 0 20px rgba(250, 204, 21, 0.48),
+          inset 0 0 16px rgba(250, 204, 21, 0.3);
+      }
+
+      .stick-nub {
+        width: 50px;
+        height: 50px;
+        border-radius: 50%;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.15rem;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+      }
+
+      .stick-ring.move .stick-nub {
+        background: radial-gradient(circle at 35% 35%, #67e8f9, #0891b2);
+        border: 2px solid #cffafe;
+      }
+
+      .stick-ring.aim .stick-nub {
+        background: radial-gradient(circle at 35% 35%, #fda4af, #e11d48);
+        border: 2px solid #ffe4e6;
+      }
+
+      .stick-ring.aim.armed .stick-nub {
+        background: radial-gradient(circle at 35% 35%, #fef08a, #d97706);
+        border: 2px solid #ffffff;
+      }
+
+      .stick-caption {
+        position: absolute;
+        bottom: -18px;
+        font-size: 0.62rem;
+        font-weight: 800;
+        color: rgba(226, 232, 240, 0.82);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+      }
+
+      #stick-layer.editing .stick-anchor {
+        outline: 2px dashed #38bdf8;
+        outline-offset: 6px;
+        border-radius: 50%;
+      }
+
+      .hud-edit-bar {
+        position: absolute;
+        bottom: calc(18px + var(--safe-bottom));
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(15, 23, 42, 0.96);
+        border: 1px solid #38bdf8;
+        padding: 10px 14px;
+        border-radius: 14px;
+        display: none;
+        align-items: center;
+        gap: 10px;
+        z-index: 35;
+        pointer-events: auto;
+        white-space: nowrap;
+      }
+
+      .hud-edit-bar.active {
+        display: flex;
+      }
+
+      /* In-Game Quick Settings Modal */
+      .ingame-modal {
+        position: absolute;
+        inset: 0;
+        background: rgba(2, 6, 23, 0.78);
+        backdrop-filter: blur(8px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 30;
+        pointer-events: auto;
+        padding: 16px;
+      }
+
+      .ingame-modal.active {
+        display: flex;
+      }
+
+      .ingame-modal * {
+        touch-action: manipulation;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app-root">
+      <!-- Background Canvas for Lobby -->
+      <canvas id="lobbyCanvas"></canvas>
+
+      <!-- Main Gameplay Arena Canvas -->
+      <canvas id="arenaCanvas"></canvas>
+
+      <!-- =========================================================
+       SCENE 1: MAIN LOBBY (SẢNH CHÍNH)
+  ========================================================= -->
+      <section id="sceneLobby" class="scene active">
+        <div class="card-panel">
+          <div class="lobby-emblem">💠</div>
+          <h1 class="brand-title">NOVA CORE</h1>
+
+          <div class="profile-bar">
+            <div style="display: flex; align-items: center; gap: 6px">
+              <span style="font-size: 0.76rem; color: #94a3b8; font-weight: 700"
+                >Biệt danh:</span
+              >
+              <input
+                type="text"
+                id="inputCallsign"
+                class="callsign-input"
+                maxlength="14"
+                value="Chiến Binh"
+              />
+            </div>
+            <div class="wins-pill" id="lobbyTotalWins">🏆 0 Thắng</div>
+          </div>
+
+          <button class="menu-btn primary" id="go1PSetup">
+            <span>1 NGƯỜI</span>
+          </button>
+
+          <button class="menu-btn multi" id="go2PMulti">
+            <span>2 NGƯỜI</span>
+          </button>
+
+          <button class="menu-btn" id="goSettings">
+            <span>⚙️ CÀI ĐẶT</span>
+          </button>
+
+          <button class="menu-btn" id="goGuide">
+            <span>📘 CẨM NANG VŨ KHÍ & KỸ NĂNG</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- =========================================================
+       SCENE 2: 1P MATCH SETUP (THIẾT LẬP ĐẤU BOT)
+  ========================================================= -->
+      <section id="scene1P" class="scene">
+        <div class="card-panel">
+          <div class="scene-header">
+            <span class="scene-title">🤖 THIẾT LẬP ĐẤU BOT AI</span>
+            <button class="btn-back" data-nav="sceneLobby">⬅ Sảnh Chính</button>
+          </div>
+
+          <div class="sec-box">
+            <div class="sec-title"><span>Độ Khó Bot AI</span></div>
+            <div class="grid-3" id="spDiffGroup">
+              <button class="opt-btn" data-val="easy">
+                <span>Dễ</span><small>Di chuyển cơ bản</small>
+              </button>
+              <button class="opt-btn active" data-val="normal">
+                <span>Vừa</span><small>Né tia & ăn bùa</small>
+              </button>
+              <button class="opt-btn" data-val="hard">
+                <span>Khó</span><small>Căn góc nảy tường</small>
+              </button>
+            </div>
+          </div>
+
+          <div class="sec-box">
+            <div class="sec-title"><span>Mức Máu Khởi Đầu</span></div>
+            <div class="grid-3" id="spHpGroup">
+              <button class="opt-btn active" data-val="100">
+                <span>Cơ bản</span><small>100 HP</small>
+              </button>
+              <button class="opt-btn" data-val="160">
+                <span>Trung bình</span><small>160 HP</small>
+              </button>
+              <button class="opt-btn" data-val="240">
+                <span>Tối đa</span><small>240 HP</small>
+              </button>
+            </div>
+          </div>
+
+          <div class="sec-box">
+            <div class="sec-title">
+              <span>Đổi Mê Cung Động (Random sau N giây)</span>
+              <small style="color: #38bdf8">Giữ nguyên vị trí 2 xe</small>
+            </div>
+            <div class="grid-5" id="spShiftGroup">
+              <button class="opt-btn" data-val="0">
+                <span>Tắt</span><small>Cố định</small>
+              </button>
+              <button class="opt-btn" data-val="15">
+                <span>15s</span><small>Siêu tốc</small>
+              </button>
+              <button class="opt-btn active" data-val="20">
+                <span>20s</span><small>Chuẩn</small>
+              </button>
+              <button class="opt-btn" data-val="30">
+                <span>30s</span><small>Vừa</small>
+              </button>
+              <button class="opt-btn" data-val="45">
+                <span>45s</span><small>Chậm</small>
+              </button>
+            </div>
+          </div>
+
+          <div class="sec-box">
+            <div class="sec-title"><span>Điểm Số Thắng Trận</span></div>
+            <div class="grid-4" id="spTargetGroup">
+              <button class="opt-btn" data-val="3">
+                <span>3 Điểm</span><small>Nhanh</small>
+              </button>
+              <button class="opt-btn active" data-val="5">
+                <span>5 Điểm</span><small>Chuẩn</small>
+              </button>
+              <button class="opt-btn" data-val="7">
+                <span>7 Điểm</span><small>Dài</small>
+              </button>
+              <button class="opt-btn" data-val="0">
+                <span>Vô tận</span><small>Tự do</small>
+              </button>
+            </div>
+          </div>
+
+          <button class="action-launch-btn" id="btnLaunch1P">
+            ⚔️ BẮT ĐẦU TRẬN ĐẤU
+          </button>
+        </div>
+      </section>
+
+      <!-- =========================================================
+       SCENE 3: 2P MULTIPLAYER HUB (HOST / JOIN / LAN / LOCAL)
+  ========================================================= -->
+      <section id="scene2P" class="scene">
+        <div class="card-panel">
+          <div class="scene-header">
+            <span class="scene-title">🌐 ĐẤU 2 NGƯỜI (MULTIPLAYER)</span>
+            <button class="btn-back" data-nav="sceneLobby">⬅ Sảnh Chính</button>
+          </div>
+
+          <div class="tab-bar">
+            <button class="tab-btn active" data-tab="paneHost">
+              📡 Tạo Phòng (Host)
+            </button>
+            <button class="tab-btn" data-tab="paneJoin">
+              🔗 Vào Phòng (Join)
+            </button>
+            <button class="tab-btn" data-tab="paneOffline">
+              📶 LAN / Bluetooth
+            </button>
+            <button class="tab-btn" data-tab="paneLocal">📱 Chung Máy</button>
+          </div>
+
+          <!-- TAB 1: HOST (INTERNET / WI-FI) -->
+          <div class="mp-pane active" id="paneHost">
+            <div class="room-code-box">
+              <div>
+                <div
+                  style="font-size: 0.7rem; color: #94a3b8; font-weight: 700"
+                >
+                  MÃ PHÒNG CỦA BẠN (4 SỐ)
+                </div>
+                <div class="room-code-digits" id="hostRoomCode">----</div>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 5px">
+                <button class="mini-btn accent" id="btnCopyRoomCode">
+                  📋 Sao chép
+                </button>
+                <button class="mini-btn" id="btnRefreshHost">🔄 Đổi mã</button>
+              </div>
+            </div>
+
+            <div class="sec-box">
+              <div class="sec-title">
+                <span>Cài Đặt Phòng Đấu (Host quyết định)</span>
+              </div>
+              <div class="grid-3" id="mpHpGroup">
+                <button class="opt-btn active" data-val="100">
+                  <span>100 HP</span><small>Cơ bản</small>
+                </button>
+                <button class="opt-btn" data-val="160">
+                  <span>160 HP</span><small>Trung bình</small>
+                </button>
+                <button class="opt-btn" data-val="240">
+                  <span>240 HP</span><small>Tối đa</small>
+                </button>
+              </div>
+              <div class="grid-4" id="mpShiftGroup" style="margin-top: 4px">
+                <button class="opt-btn" data-val="0">
+                  <span>Map Tĩnh</span>
+                </button>
+                <button class="opt-btn" data-val="15">
+                  <span>Đổi 15s</span>
+                </button>
+                <button class="opt-btn active" data-val="20">
+                  <span>Đổi 20s</span>
+                </button>
+                <button class="opt-btn" data-val="30">
+                  <span>Đổi 30s</span>
+                </button>
+              </div>
+              <div class="grid-3" id="mpTargetGroup" style="margin-top: 4px">
+                <button class="opt-btn" data-val="3">
+                  <span>Thắng 3</span>
+                </button>
+                <button class="opt-btn active" data-val="5">
+                  <span>Thắng 5</span>
+                </button>
+                <button class="opt-btn" data-val="7">
+                  <span>Thắng 7</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="status-pill" id="hostStatusText">
+              Đang khởi tạo máy chủ P2P...
+            </div>
+            <button class="action-launch-btn" id="btnHostStartMatch" disabled>
+              🚀 BẮT ĐẦU TRẬN 2 NGƯỜI
+            </button>
+          </div>
+
+          <!-- TAB 2: JOIN (INTERNET / WI-FI) -->
+          <div class="mp-pane" id="paneJoin">
+            <div class="sec-box">
+              <div class="sec-title">
+                <span>Nhập Mã Phòng 4 Số Từ Máy Host</span>
+              </div>
+              <input
+                type="tel"
+                id="joinCodeInput"
+                class="code-input"
+                maxlength="4"
+                placeholder="0000"
+              />
+              <button class="action-launch-btn" id="btnJoinRoom">
+                🔗 KẾT NỐI VÀO PHÒNG
+              </button>
+            </div>
+            <div class="status-pill" id="joinStatusText">
+              Nhập 4 số phòng của bạn bè và bấm Kết Nối
+            </div>
+          </div>
+
+          <!-- TAB 3: OFFLINE LAN / HOTSPOT / BLUETOOTH TETHERING (NO INTERNET NEEDED) -->
+          <div class="mp-pane" id="paneOffline">
+            <div class="sec-box">
+              <div class="sec-title">
+                <span>Kết Nối Nội Bộ Không Cần Internet</span>
+              </div>
+              <p style="font-size: 0.71rem; color: #94a3b8; line-height: 1.4">
+                Bật <b>Điểm phát sóng Wi-Fi (Hotspot)</b> hoặc
+                <b>Chia sẻ kết nối Bluetooth</b> giữa 2 điện thoại, sau đó trao
+                đổi mã kết nối trực tiếp:
+              </p>
+              <div class="grid-2">
+                <button class="mini-btn accent" id="btnGenOfflineOffer">
+                  1. Máy Host: Tạo Mã Mời
+                </button>
+                <button class="mini-btn" id="btnCopyOfflineCode">
+                  📋 Sao chép mã
+                </button>
+              </div>
+              <textarea
+                id="offlineSdpBox"
+                class="sdp-textarea"
+                placeholder="Dán mã mời của Host vào đây (nếu là máy Join) hoặc sao chép mã tại đây..."
+              ></textarea>
+              <div class="grid-2">
+                <button class="mini-btn accent" id="btnJoinOfflineOffer">
+                  2. Máy Join: Tạo Mã Trả Lời
+                </button>
+                <button class="mini-btn" id="btnAcceptOfflineAnswer">
+                  3. Máy Host: Xác Nhận Vào
+                </button>
+              </div>
+            </div>
+            <div class="status-pill" id="offlineStatusText">
+              Sẵn sàng kết nối P2P nội bộ (LAN / Bluetooth)
+            </div>
+          </div>
+
+          <!-- TAB 4: 2 PLAYERS ON SAME DEVICE -->
+          <div class="mp-pane" id="paneLocal">
+            <div class="sec-box">
+              <div class="sec-title">
+                <span>Chơi 2 Người Trên Cùng 1 Thiết Bị</span>
+              </div>
+              <p style="font-size: 0.74rem; color: #cbd5e1; line-height: 1.45">
+                • <b>Chiến Giáp Lam (Trái):</b> Di chuyển bằng <b>WASD</b> (hoặc
+                cảm ứng nửa trái).<br />
+                • <b>Chiến Giáp Đỏ (Phải):</b> Di chuyển bằng
+                <b>Phím Mũi Tên</b> (hoặc cảm ứng nửa phải).
+              </p>
+            </div>
+            <button class="action-launch-btn" id="btnStartLocal2P">
+              ⚔️ CHƠI 2 NGƯỜI CHUNG MÁY
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+       SCENE 4: SETTINGS (CÀI ĐẶT TOÀN DIỆN & ĐỘ NHẠY XOAY)
+  ========================================================= -->
+      <section id="sceneSettings" class="scene">
+        <div class="card-panel">
+          <div class="scene-header">
+            <span class="scene-title">⚙️ CÀI ĐẶT & ĐIỀU KHIỂN</span>
+            <button class="btn-back" id="btnSettingsBack">⬅ Quay Lại</button>
+          </div>
+
+          <!-- Audio Settings -->
+          <div class="sec-box">
+            <div class="sec-title"><span>Âm Thanh & Rung Phản Hồi</span></div>
+            <div class="row-between">
+              <span style="font-size: 0.78rem"
+                >Âm lượng Hiệu ứng (SFX): <b id="lblSfxVol">80%</b></span
+              >
+              <input type="range" id="rngSfxVol" min="0" max="100" value="80" />
+            </div>
+            <div class="row-between">
+              <span style="font-size: 0.78rem"
+                >Nhạc nền Đấu trường (BGM): <b id="lblBgmVol">45%</b></span
+              >
+              <input type="range" id="rngBgmVol" min="0" max="100" value="45" />
+            </div>
+            <div class="row-between">
+              <span style="font-size: 0.78rem"
+                >Rung điện thoại khi nổ / trúng đòn</span
+              >
+              <button class="mini-btn accent" id="btnToggleVibrate">
+                📳 Đang Bật
+              </button>
+            </div>
+          </div>
+
+          <!-- Mobile Aim Sensitivity & Controls -->
+          <div class="sec-box">
+            <div class="sec-title">
+              <span>Độ Nhạy Xoay Tròn Bên Phải (Nút Chỉnh Hướng Bắn)</span>
+            </div>
+            <div class="row-between">
+              <span style="font-size: 0.78rem"
+                >Hệ số nhạy xoay:
+                <b id="lblAimSens" style="color: #facc15">1.0x</b></span
+              >
+              <input
+                type="range"
+                id="rngAimSens"
+                min="40"
+                max="250"
+                value="100"
+              />
+            </div>
+            <div class="sens-preview-wrap">
+              <div class="sens-dial">
+                <div class="sens-needle" id="sensPreviewNeedle"></div>
+              </div>
+              <span
+                style="font-size: 0.71rem; color: #94a3b8; line-height: 1.35"
+              >
+                Tăng cao (&gt;1.2x) giúp xoay góc chiêu
+                <b>Đại Pháo Tụ Quang</b> cực nhanh bằng ngón cái; giảm thấp
+                (&lt;0.8x) để căn góc chuẩn xác.
+              </span>
+            </div>
+
+            <div class="row-between" style="margin-top: 4px">
+              <span style="font-size: 0.78rem"
+                >Đổi vị trí cần gạt Trái ↔ Phải</span
+              >
+              <button class="mini-btn" id="btnSwapSticks">
+                Trái: Di Chuyển
+              </button>
+            </div>
+            <div class="row-between">
+              <span style="font-size: 0.78rem"
+                >Kích thước cụm điều khiển: <b id="lblStickScale">100%</b></span
+              >
+              <input
+                type="range"
+                id="rngStickScale"
+                min="75"
+                max="135"
+                value="100"
+              />
+            </div>
+            <div class="row-between">
+              <span style="font-size: 0.78rem"
+                >Vị trí cần gạt trên màn hình</span
+              >
+              <button class="mini-btn accent" id="btnOpenCustomHud">
+                ✋ Kéo Thả Tự Do
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+       SCENE 5: ARSENAL & GUIDE MODAL (CẨM NANG)
+  ========================================================= -->
+      <section id="sceneGuide" class="scene">
+        <div class="card-panel">
+          <div class="scene-header">
+            <span class="scene-title">📘 CẨM NANG CHIẾN ĐẤU</span>
+            <button class="btn-back" data-nav="sceneLobby">⬅ Sảnh Chính</button>
+          </div>
+          <div
+            class="sec-box"
+            style="font-size: 0.76rem; line-height: 1.55; color: #cbd5e1"
+          >
+            <p>
+              <b>1. Cơ Chế Bắn & Đạn Nảy Tường:</b><br />
+              • Chiến giáp tự động bắn mỗi <b>3.0 giây</b>. Đạn thường
+              <b>không nảy tường</b> (chạm tường là tan biến) và không gây sát
+              thương cho bản thân.<br />
+              • Ăn bùa <b>Đạn Nảy (💠 8.5s)</b> để đạn phản xạ qua tường và tăng
+              +25% sát thương mỗi lần nảy.
+            </p>
+            <p style="margin-top: 6px">
+              <b>2. Hộp Bí Ẩn (?) & Cần Xoay Bên Phải:</b><br />
+              • Khi ăn Hộp Bí Ẩn <b>(?)</b>, kéo cần xoay bên phải để chọn góc
+              và <b>thả tay ra để tung chiêu</b>:<br />
+              &nbsp;&nbsp;🔆 <b>Đại Pháo Tụ Quang:</b> Khóa di chuyển & góc
+              xoay, chiếu tia cảnh báo mờ rồi đậm dần xuyên mọi tường!<br />
+              &nbsp;&nbsp;💣 <b>Bom Phân Mảnh:</b> Nổ tung thành 16 mảnh đạn
+              văng (<b>lưu ý: mảnh nổ gây sát thương cho cả bản thân!</b
+              >).<br />
+              &nbsp;&nbsp;⚡ <b>Quá Tải Liên Thanh:</b> Bắn liên hoàn tốc độ cao
+              trong 5.5s.<br />
+              &nbsp;&nbsp;🚀 <b>Tên Lửa Tầm Nhiệt</b> &amp;
+              <b>💎 Tán Xạ Lăng Kính</b> &amp; <b>🌀 Xung Dịch Chuyển</b>.
+            </p>
+            <p style="margin-top: 6px">
+              <b>3. Đổi Mê Cung Động:</b><br />
+              • Sau mỗi <b>N giây</b>, toàn bộ tường mê cung và màu sắc bản đồ
+              tự động biến đổi ngẫu nhiên nhưng
+              <b>giữ nguyên vị trí 2 chiến giáp</b>.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+       SCENE 6: GAMEPLAY HUD & IN-GAME OVERLAYS
+  ========================================================= -->
+      <div id="gameplay-ui">
+        <div class="top-hud">
+          <!-- Player 1 (Left) -->
+          <div class="hud-side left">
+            <div class="hud-card">
+              <div class="win-badge" id="hudP1Score">0</div>
+              <div class="hud-info">
+                <div class="hud-name-line">
+                  <span id="hudP1Name">CHIẾN GIÁP LAM</span>
+                  <span id="hudP1Hp">100/100</span>
+                </div>
+                <div class="hp-bar-bg">
+                  <div
+                    class="hp-bar-fill"
+                    id="hudP1HpBar"
+                    style="width: 100%"
+                  ></div>
+                  <div
+                    class="shield-bar-fill"
+                    id="hudP1ShieldBar"
+                    style="width: 0%"
+                  ></div>
+                </div>
+                <div class="skill-line" id="hudP1Skill">Tự bắn sau 3.0s</div>
+              </div>
+            </div>
+            <div class="buff-strip" id="hudP1Buffs"></div>
+          </div>
+
+          <!-- Center Gear & Maze Shift Timer -->
+          <div class="hud-center">
+            <button class="hud-gear-btn" id="btnInGameGear">⚙️ Cài Đặt</button>
+            <div class="maze-shift-pill" id="hudMazeShift">Mê cung cố định</div>
+          </div>
+
+          <!-- Player 2 / Bot (Right) -->
+          <div class="hud-side right">
+            <div class="hud-card">
+              <div class="win-badge" id="hudP2Score">0</div>
+              <div class="hud-info">
+                <div class="hud-name-line">
+                  <span id="hudP2Name">BOT AI</span>
+                  <span id="hudP2Hp">100/100</span>
+                </div>
+                <div class="hp-bar-bg">
+                  <div
+                    class="hp-bar-fill"
+                    id="hudP2HpBar"
+                    style="width: 100%"
+                  ></div>
+                  <div
+                    class="shield-bar-fill"
+                    id="hudP2ShieldBar"
+                    style="width: 0%"
+                  ></div>
+                </div>
+                <div class="skill-line" id="hudP2Skill">Tự bắn sau 3.0s</div>
+              </div>
+            </div>
+            <div class="buff-strip" id="hudP2Buffs"></div>
+          </div>
+        </div>
+
+        <!-- Virtual Twin-Stick Layer (NO extra button next to left stick) -->
+        <div id="stick-layer">
+          <div class="stick-anchor" id="anchorMove">
+            <div class="stick-ring move" id="ringMove">
+              <div class="stick-nub" id="nubMove"></div>
+              <span class="stick-caption">Di Chuyển</span>
+            </div>
+          </div>
+
+          <div class="stick-anchor" id="anchorAim">
+            <div class="stick-ring aim" id="ringAim">
+              <div class="stick-nub" id="nubAim"></div>
+              <span class="stick-caption" id="captionAim">Xoay Hướng</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Custom HUD Drag Save Bar -->
+        <div class="hud-edit-bar" id="hudEditBar">
+          <span style="font-size: 0.75rem; font-weight: 800; color: #38bdf8"
+            >Kéo thả 2 cần gạt tới vị trí mới</span
+          >
+          <button class="mini-btn" id="btnResetStickPos">Mặc định</button>
+          <button class="mini-btn accent" id="btnSaveStickPos">Lưu Xong</button>
+        </div>
+
+        <!-- Round End / Match Victory Overlay -->
+        <div class="round-overlay" id="roundOverlay">
+          <div class="round-box">
+            <div
+              style="font-size: 1.3rem; font-weight: 900; color: #38bdf8"
+              id="roundResultTitle"
+            >
+              CHIẾN THẮNG VÁN 1!
+            </div>
+            <div
+              style="font-size: 0.95rem; font-weight: 800; color: #fde047"
+              id="roundScoreSummary"
+            >
+              Tỷ số: 1 - 0
+            </div>
+            <div
+              style="font-size: 0.78rem; color: #94a3b8"
+              id="roundNextCountdown"
+            >
+              Tự động mở màn mới sau 3s...
+            </div>
+            <div class="grid-2" style="margin-top: 6px">
+              <button class="mini-btn danger" id="btnRoundToLobby">
+                🏠 Về Sảnh
+              </button>
+              <button class="mini-btn accent" id="btnRoundNextNow">
+                ⚡ Ván Mới Ngay
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- In-Game Quick Settings Modal -->
+        <div class="ingame-modal" id="inGameSettingsModal">
+          <div class="card-panel" style="max-width: 420px">
+            <div class="scene-header">
+              <span class="scene-title">⚙️ TẠM DỪNG & CÀI ĐẶT</span>
+              <button class="btn-back" id="btnCloseInGameModal">✖ Đóng</button>
+            </div>
+
+            <div class="sec-box">
+              <div class="row-between">
+                <span style="font-size: 0.78rem"
+                  >Độ nhạy xoay bên phải:
+                  <b id="igAimSensLbl" style="color: #facc15">1.0x</b></span
+                >
+                <input
+                  type="range"
+                  id="igAimSensRng"
+                  min="40"
+                  max="250"
+                  value="100"
+                />
+              </div>
+              <div class="row-between">
+                <span style="font-size: 0.78rem"
+                  >Âm lượng Hiệu ứng: <b id="igSfxLbl">80%</b></span
+                >
+                <input
+                  type="range"
+                  id="igSfxRng"
+                  min="0"
+                  max="100"
+                  value="80"
+                />
+              </div>
+              <div class="row-between">
+                <span style="font-size: 0.78rem"
+                  >Nhạc nền Đấu trường: <b id="igBgmLbl">45%</b></span
+                >
+                <input
+                  type="range"
+                  id="igBgmRng"
+                  min="0"
+                  max="100"
+                  value="45"
+                />
+              </div>
+              <div class="row-between">
+                <span style="font-size: 0.78rem">Đổi bên Trái ↔ Phải</span>
+                <button class="mini-btn" id="igSwapBtn">Đổi Bên</button>
+              </div>
+              <div class="row-between">
+                <span style="font-size: 0.78rem">Vị trí cần gạt</span>
+                <button class="mini-btn accent" id="igEditHudBtn">
+                  ✋ Kéo Thả Nút
+                </button>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <button
+                class="mini-btn accent"
+                id="btnIgNewRound"
+                style="padding: 11px"
+              >
+                🔄 Tạo Map Mới
+              </button>
+              <button
+                class="mini-btn danger"
+                id="btnIgExitLobby"
+                style="padding: 11px"
+              >
+                🏠 Thoát Ra Sảnh
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (() => {
+        "use strict";
+
+        // =========================================================================
+        // 1. PERSISTENT USER PREFERENCES (CALLSIGN, WINS, SENSITIVITY, HUD, AUDIO)
+        // =========================================================================
+        const DEFAULT_PREFS = {
+          callsign: "Chiến Binh",
+          totalWins: 0,
+          sfxVol: 0.8,
+          bgmVol: 0.45,
+          vibrate: true,
+          aimSensitivity: 1.0, // 0.4x to 2.5x
+          swapped: false,
+          stickScale: 1.0,
+          movePos: { x: 0.14, y: 0.77 },
+          aimPos: { x: 0.86, y: 0.77 },
+        };
+
+        let prefs = loadPrefs();
+
+        function loadPrefs() {
+          try {
+            const raw = JSON.parse(localStorage.getItem("novacore_prefs_v4"));
+            if (raw) return { ...DEFAULT_PREFS, ...raw };
+          } catch (_) {}
+          return JSON.parse(JSON.stringify(DEFAULT_PREFS));
+        }
+
+        function savePrefs() {
+          try {
+            localStorage.setItem("novacore_prefs_v4", JSON.stringify(prefs));
+          } catch (_) {}
+        }
+
+        function triggerHaptic(ms = 25) {
+          if (prefs.vibrate && navigator.vibrate) {
+            try {
+              navigator.vibrate(ms);
+            } catch (_) {}
+          }
+        }
+
+        // =========================================================================
+        // 2. PROCEDURAL WEB AUDIO ENGINE (SFX + AMBIENT SYNTH MUSIC)
+        // =========================================================================
+        class AudioSystem {
+          constructor() {
+            this.ctx = null;
+            this.bgmTimer = null;
+            this.bgmStep = 0;
+          }
+
+          unlock() {
+            if (!this.ctx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (AC) this.ctx = new AC();
+            }
+            if (this.ctx && this.ctx.state === "suspended") {
+              this.ctx.resume();
+            }
+            if (!this.bgmTimer) {
+              this.startAmbientLoop();
+            }
+          }
+
+          startAmbientLoop() {
+            const notes = [
+              110, 130.81, 146.83, 164.81, 196.0, 164.81, 146.83, 130.81,
+            ];
+            this.bgmTimer = setInterval(() => {
+              if (!this.ctx || prefs.bgmVol <= 0.01 || document.hidden) return;
+              const freq = notes[this.bgmStep % notes.length];
+              this.bgmStep++;
+
+              const t = this.ctx.currentTime;
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(freq, t);
+
+              const vol = prefs.bgmVol * 0.065;
+              gain.gain.setValueAtTime(0.001, t);
+              gain.gain.linearRampToValueAtTime(vol, t + 0.12);
+              gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.52);
+
+              osc.connect(gain);
+              gain.connect(this.ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.54);
+            }, 560);
+          }
+
+          tone(type, f1, f2, dur, baseVol = 0.18, delay = 0) {
+            if (prefs.sfxVol <= 0.01) return;
+            this.unlock();
+            if (!this.ctx) return;
+
+            const t = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(f1, t);
+            osc.frequency.exponentialRampToValueAtTime(
+              Math.max(20, f2),
+              t + dur,
+            );
+
+            const v = baseVol * prefs.sfxVol;
+            gain.gain.setValueAtTime(v, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + dur + 0.01);
+          }
+
+          noise(dur, cutoff, baseVol = 0.25) {
+            if (prefs.sfxVol <= 0.01) return;
+            this.unlock();
+            if (!this.ctx) return;
+
+            const len = Math.floor(this.ctx.sampleRate * dur);
+            const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) {
+              data[i] =
+                (Math.random() * 2 - 1) *
+                Math.exp(-i / (this.ctx.sampleRate * dur * 0.35));
+            }
+
+            const src = this.ctx.createBufferSource();
+            src.buffer = buf;
+
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = "lowpass";
+            filter.frequency.setValueAtTime(cutoff, this.ctx.currentTime);
+            filter.frequency.exponentialRampToValueAtTime(
+              60,
+              this.ctx.currentTime + dur,
+            );
+
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(
+              baseVol * prefs.sfxVol,
+              this.ctx.currentTime,
+            );
+            gain.gain.exponentialRampToValueAtTime(
+              0.001,
+              this.ctx.currentTime + dur,
+            );
+
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            src.start();
+          }
+
+          shoot() {
+            this.tone("triangle", 430, 110, 0.13, 0.18);
+          }
+          rapid() {
+            this.tone("sawtooth", 620, 190, 0.08, 0.14);
+          }
+          prism() {
+            this.tone("sine", 920, 340, 0.18, 0.16);
+            this.tone("triangle", 1280, 460, 0.15, 0.11);
+          }
+          fizzle() {
+            this.tone("sine", 240, 90, 0.05, 0.07);
+          }
+          bounce(n = 1) {
+            const p = 680 + Math.min(3, n) * 140;
+            this.tone("sine", p, p * 0.68, 0.06, 0.11);
+          }
+          pickup() {
+            this.tone("sine", 540, 820, 0.1, 0.15, 0);
+            this.tone("sine", 820, 1080, 0.13, 0.15, 0.07);
+          }
+          mystery() {
+            this.tone("triangle", 440, 660, 0.09, 0.16, 0);
+            this.tone("triangle", 660, 880, 0.09, 0.16, 0.06);
+            this.tone("sine", 880, 1320, 0.17, 0.18, 0.12);
+          }
+          chargeBeam() {
+            this.tone("sawtooth", 145, 760, 1.08, 0.2);
+            this.tone("sine", 290, 1040, 1.08, 0.15);
+          }
+          fireBeam() {
+            this.noise(0.6, 1000, 0.42);
+            this.tone("sawtooth", 340, 50, 0.55, 0.32);
+          }
+          mazeShift() {
+            this.tone("sine", 220, 660, 0.28, 0.2);
+            this.noise(0.25, 900, 0.16);
+          }
+          explode() {
+            this.noise(0.62, 520, 0.44);
+            this.tone("triangle", 135, 30, 0.46, 0.26);
+          }
+        }
+
+        const audio = new AudioSystem();
+
+        // =========================================================================
+        // 3. ARENA VISUAL THEMES, BUFF METADATA & MYSTERY SKILLS
+        // =========================================================================
+        const THEMES = [
+          {
+            name: "Trạm Không Gian Neon",
+            bg: "#050814",
+            floor: "#0b1224",
+            grid: "rgba(56, 189, 248, 0.07)",
+            wallFill: "#0284c7",
+            wallCore: "#38bdf8",
+            wallGlow: "rgba(56, 189, 248, 0.45)",
+            mote: "#38bdf8",
+          },
+          {
+            name: "Phế Tích Băng Giá",
+            bg: "#07131f",
+            floor: "#0e2236",
+            grid: "rgba(186, 230, 253, 0.08)",
+            wallFill: "#0ea5e9",
+            wallCore: "#bae6fd",
+            wallGlow: "rgba(186, 230, 253, 0.45)",
+            mote: "#e0f2fe",
+          },
+          {
+            name: "Lò Phản Ứng Dung Nham",
+            bg: "#150806",
+            floor: "#220e0a",
+            grid: "rgba(251, 146, 60, 0.08)",
+            wallFill: "#c2410c",
+            wallCore: "#fb923c",
+            wallGlow: "rgba(249, 115, 22, 0.48)",
+            mote: "#fb923c",
+          },
+          {
+            name: "Đền Cổ Ngọc Lục Bảo",
+            bg: "#05140f",
+            floor: "#0a2119",
+            grid: "rgba(52, 211, 153, 0.08)",
+            wallFill: "#059669",
+            wallCore: "#6ee7b7",
+            wallGlow: "rgba(52, 211, 153, 0.42)",
+            mote: "#6ee7b7",
+          },
+          {
+            name: "Vùng Lượng Tử Tím",
+            bg: "#10071c",
+            floor: "#1a0d2e",
+            grid: "rgba(192, 132, 252, 0.08)",
+            wallFill: "#7e22ce",
+            wallCore: "#d8b4fe",
+            wallGlow: "rgba(192, 132, 252, 0.45)",
+            mote: "#e9d5ff",
+          },
+        ];
+
+        const BUFF_INFO = {
+          shield: { label: "Khiên", icon: "🛡️", dur: 600, color: "#facc15" }, // 10.0s
+          speed: { label: "Tăng Tốc", icon: "💨", dur: 450, color: "#818cf8" }, // 7.5s
+          ricochet: {
+            label: "Đạn Nảy",
+            icon: "💠",
+            dur: 510,
+            color: "#38bdf8",
+          }, // 8.5s
+          haste: { label: "Tốc Bắn", icon: "⚡", dur: 420, color: "#fb923c" }, // 7.0s
+          heal: { label: "Hồi Máu", icon: "✚", dur: 300, color: "#4ade80" }, // 5.0s (+5 HP/s)
+        };
+
+        const MYSTERY_SKILLS = {
+          beam: {
+            id: "beam",
+            name: "Đại Pháo Tụ Quang",
+            icon: "🔆",
+            charges: 1,
+            color: "#ef4444",
+          },
+          frag: {
+            id: "frag",
+            name: "Bom Phân Mảnh",
+            icon: "💣",
+            charges: 1,
+            color: "#f97316",
+          },
+          rapid: {
+            id: "rapid",
+            name: "Quá Tải Liên Thanh",
+            icon: "🔥",
+            charges: 1,
+            color: "#fb923c",
+          },
+          homing: {
+            id: "homing",
+            name: "Tên Lửa Tầm Nhiệt",
+            icon: "🚀",
+            charges: 1,
+            color: "#fb7185",
+          },
+          prism: {
+            id: "prism",
+            name: "Tán Xạ Lăng Kính",
+            icon: "💎",
+            charges: 3,
+            color: "#22d3ee",
+          },
+          phase: {
+            id: "phase",
+            name: "Xung Dịch Chuyển",
+            icon: "🌀",
+            charges: 1,
+            color: "#c084fc",
+          },
+        };
+
+        const MYSTERY_WEIGHTED = [
+          "beam",
+          "beam",
+          "frag",
+          "frag",
+          "rapid",
+          "homing",
+          "prism",
+          "phase",
+        ];
+
+        // =========================================================================
+        // 4. SCENE NAVIGATION & LOBBY ANIMATION
+        // =========================================================================
+        let currentScene = "sceneLobby";
+
+        function switchScene(sceneId) {
+          currentScene = sceneId;
+          document
+            .querySelectorAll(".scene")
+            .forEach((s) => s.classList.remove("active"));
+          const target = document.getElementById(sceneId);
+          if (target) target.classList.add("active");
+
+          const arenaCanvas = document.getElementById("arenaCanvas");
+          const lobbyCanvas = document.getElementById("lobbyCanvas");
+          const gameplayUI = document.getElementById("gameplay-ui");
+
+          if (sceneId === "gameplay") {
+            lobbyCanvas.style.display = "none";
+            arenaCanvas.classList.add("active");
+            gameplayUI.classList.add("active");
+            resizeArenaCanvas();
+          } else {
+            lobbyCanvas.style.display = "block";
+            arenaCanvas.classList.remove("active");
+            gameplayUI.classList.remove("active");
+            document.getElementById("roundOverlay").classList.remove("active");
+            document
+              .getElementById("inGameSettingsModal")
+              .classList.remove("active");
+          }
+        }
+
+        // Animated Lobby Canvas Backdrop
+        const lobbyCanvas = document.getElementById("lobbyCanvas");
+        const lCtx = lobbyCanvas.getContext("2d");
+        let lobbyParticles = Array.from({ length: 42 }, () => ({
+          x: Math.random() * window.innerWidth,
+          y: Math.random() * window.innerHeight,
+          vx: (Math.random() - 0.5) * 0.6,
+          vy: -0.25 - Math.random() * 0.5,
+          r: 1.5 + Math.random() * 2.5,
+          col: Math.random() < 0.5 ? "#38bdf8" : "#818cf8",
+        }));
+
+        function renderLobbyBackdrop() {
+          if (currentScene === "gameplay") return;
+          const w = (lobbyCanvas.width = window.innerWidth);
+          const h = (lobbyCanvas.height = window.innerHeight);
+
+          lCtx.fillStyle = "#050814";
+          lCtx.fillRect(0, 0, w, h);
+
+          // Subtle cyber grid
+          lCtx.strokeStyle = "rgba(56, 189, 248, 0.06)";
+          lCtx.lineWidth = 1;
+          const step = 48;
+          for (let x = 0; x < w; x += step) {
+            lCtx.beginPath();
+            lCtx.moveTo(x, 0);
+            lCtx.lineTo(x, h);
+            lCtx.stroke();
+          }
+          for (let y = 0; y < h; y += step) {
+            lCtx.beginPath();
+            lCtx.moveTo(0, y);
+            lCtx.lineTo(w, y);
+            lCtx.stroke();
+          }
+
+          for (const p of lobbyParticles) {
+            p.x = (p.x + p.vx + w) % w;
+            p.y = (p.y + p.vy + h) % h;
+            lCtx.globalAlpha = 0.45;
+            lCtx.fillStyle = p.col;
+            lCtx.beginPath();
+            lCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            lCtx.fill();
+          }
+          lCtx.globalAlpha = 1;
+        }
+
+        // =========================================================================
+        // 5. MULTIPLAYER ENGINE (PEERJS ONLINE + SERVERLESS OFFLINE LAN/BLUETOOTH)
+        // =========================================================================
+        const net = {
+          role: "offline", // 'offline', 'host', 'client'
+          peer: null,
+          conn: null,
+          pc: null, // Raw RTCPeerConnection for Offline LAN/Bluetooth SDP
+          dc: null, // Raw RTCDataChannel
+          roomCode: "",
+          connected: false,
+          remoteInput: {
+            mx: 0,
+            my: 0,
+            aimAngle: null,
+            aimDragging: false,
+            releaseSkill: false,
+          },
+          pendingReleaseSkill: false,
+          syncTick: 0,
+        };
+
+        function generateRoomCode() {
+          return String(Math.floor(1000 + Math.random() * 9000));
+        }
+
+        function closeNetworkConnections() {
+          net.connected = false;
+          net.role = "offline";
+          if (net.conn) {
+            try {
+              net.conn.close();
+            } catch (_) {}
+            net.conn = null;
+          }
+          if (net.peer) {
+            try {
+              net.peer.destroy();
+            } catch (_) {}
+            net.peer = null;
+          }
+          if (net.dc) {
+            try {
+              net.dc.close();
+            } catch (_) {}
+            net.dc = null;
+          }
+          if (net.pc) {
+            try {
+              net.pc.close();
+            } catch (_) {}
+            net.pc = null;
+          }
+        }
+
+        function sendNetPacket(obj) {
+          const raw = JSON.stringify(obj);
+          if (net.conn && net.conn.open) {
+            net.conn.send(obj);
+          } else if (net.dc && net.dc.readyState === "open") {
+            net.dc.send(raw);
+          }
+        }
+
+        function handleIncomingPacket(msg) {
+          if (!msg || typeof msg !== "object") return;
+
+          if (msg.type === "hello") {
+            if (net.role === "host") {
+              matchCfg.p2Name = msg.name || "Khách";
+              document.getElementById("hostStatusText").textContent =
+                `✅ Đã kết nối với: ${matchCfg.p2Name}!`;
+              document.getElementById("hostStatusText").style.color = "#4ade80";
+              document.getElementById("btnHostStartMatch").disabled = false;
+              sendNetPacket({
+                type: "room_meta",
+                hostName: prefs.callsign,
+                hp: matchCfg.startingHp,
+                shiftSec: matchCfg.mazeShiftSec,
+                targetWins: matchCfg.targetWins,
+              });
+            }
+          } else if (msg.type === "room_meta") {
+            matchCfg.p1Name = msg.hostName || "Host";
+            matchCfg.p2Name = prefs.callsign;
+            matchCfg.startingHp = msg.hp;
+            matchCfg.mazeShiftSec = msg.shiftSec;
+            matchCfg.targetWins = msg.targetWins;
+            document.getElementById("joinStatusText").textContent =
+              `✅ Đã vào phòng của ${matchCfg.p1Name} (${msg.hp} HP • Thắng ${msg.targetWins})! Chờ Host bắt đầu...`;
+            document.getElementById("joinStatusText").style.color = "#4ade80";
+          } else if (msg.type === "start_match") {
+            matchCfg.mode = "2p_net";
+            matchCfg.startingHp = msg.hp;
+            matchCfg.mazeShiftSec = msg.shiftSec;
+            matchCfg.targetWins = msg.targetWins;
+            matchState.scores = [0, 0];
+            matchState.round = 1;
+            switchScene("gameplay");
+            applySnapshot(msg.snapshot);
+          } else if (msg.type === "client_input") {
+            if (net.role === "host") {
+              net.remoteInput.mx = msg.mx || 0;
+              net.remoteInput.my = msg.my || 0;
+              if (msg.aimAngle !== null && msg.aimAngle !== undefined) {
+                net.remoteInput.aimAngle = msg.aimAngle;
+              }
+              net.remoteInput.aimDragging = !!msg.aimDragging;
+              if (msg.releaseSkill) {
+                net.remoteInput.releaseSkill = true;
+              }
+            }
+          } else if (msg.type === "snapshot") {
+            if (net.role === "client") {
+              applySnapshot(msg.data);
+            }
+          } else if (msg.type === "sfx") {
+            if (net.role === "client" && audio[msg.fn]) {
+              audio[msg.fn]();
+            }
+          }
+        }
+
+        // PeerJS Host Initialization
+        function initPeerHost() {
+          closeNetworkConnections();
+          net.role = "host";
+          net.roomCode = generateRoomCode();
+          document.getElementById("hostRoomCode").textContent = net.roomCode;
+          document.getElementById("hostStatusText").textContent =
+            "⏳ Đang mở phòng trực tuyến...";
+          document.getElementById("hostStatusText").style.color = "#fde047";
+          document.getElementById("btnHostStartMatch").disabled = true;
+
+          if (typeof Peer === "undefined") {
+            document.getElementById("hostStatusText").textContent =
+              "⚠️ Không có Internet. Hãy dùng tab LAN / Bluetooth!";
+            return;
+          }
+
+          const peerId = `novacore-arena-room-${net.roomCode}`;
+          net.peer = new Peer(peerId);
+
+          net.peer.on("open", () => {
+            document.getElementById("hostStatusText").textContent =
+              `📡 Phòng #${net.roomCode} sẵn sàng! Chờ người chơi 2...`;
+          });
+
+          net.peer.on("connection", (connection) => {
+            net.conn = connection;
+            net.connected = true;
+            connection.on("data", handleIncomingPacket);
+            connection.on("close", () => {
+              net.connected = false;
+              document.getElementById("hostStatusText").textContent =
+                "❌ Người chơi 2 đã ngắt kết nối.";
+              document.getElementById("btnHostStartMatch").disabled = true;
+            });
+          });
+
+          net.peer.on("error", (err) => {
+            if (err.type === "unavailable-id") {
+              initPeerHost();
+            } else {
+              document.getElementById("hostStatusText").textContent =
+                `⚠️ Lỗi mạng (${err.type}). Thử đổi mã hoặc dùng tab LAN.`;
+            }
+          });
+        }
+
+        // PeerJS Client Join
+        function joinPeerRoom(code) {
+          if (!/^\d{4}$/.test(code)) {
+            document.getElementById("joinStatusText").textContent =
+              "⚠️ Vui lòng nhập đủ 4 chữ số mã phòng!";
+            return;
+          }
+          closeNetworkConnections();
+          net.role = "client";
+          document.getElementById("joinStatusText").textContent =
+            `⏳ Đang kết nối tới phòng #${code}...`;
+          document.getElementById("joinStatusText").style.color = "#fde047";
+
+          if (typeof Peer === "undefined") {
+            document.getElementById("joinStatusText").textContent =
+              "⚠️ Không tải được PeerJS. Hãy dùng tab LAN / Bluetooth!";
+            return;
+          }
+
+          net.peer = new Peer();
+          net.peer.on("open", () => {
+            const conn = net.peer.connect(`novacore-arena-room-${code}`, {
+              reliable: true,
+            });
+            net.conn = conn;
+            conn.on("open", () => {
+              net.connected = true;
+              sendNetPacket({ type: "hello", name: prefs.callsign });
+            });
+            conn.on("data", handleIncomingPacket);
+            conn.on("close", () => {
+              net.connected = false;
+              document.getElementById("joinStatusText").textContent =
+                "❌ Đã mất kết nối với phòng Host.";
+            });
+          });
+
+          net.peer.on("error", (err) => {
+            document.getElementById("joinStatusText").textContent =
+              `❌ Không tìm thấy phòng #${code} (${err.type}).`;
+          });
+        }
+
+        // Serverless Offline LAN / Hotspot / Bluetooth WebRTC SDP Handshake
+        async function createOfflineHostOffer() {
+          closeNetworkConnections();
+          net.role = "host";
+          const st = document.getElementById("offlineStatusText");
+          st.textContent = "⏳ Đang tạo mã mời LAN/Bluetooth...";
+
+          net.pc = new RTCPeerConnection({ iceServers: [] });
+          net.dc = net.pc.createDataChannel("novacore");
+          net.dc.onopen = () => {
+            net.connected = true;
+            st.textContent =
+              "✅ Kết nối LAN/Bluetooth thành công! Bắt đầu trận ngay...";
+            st.style.color = "#4ade80";
+            setTimeout(() => startHostedOnlineMatch(), 600);
+          };
+          net.dc.onmessage = (ev) => {
+            try {
+              handleIncomingPacket(JSON.parse(ev.data));
+            } catch (_) {}
+          };
+
+          const offer = await net.pc.createOffer();
+          await net.pc.setLocalDescription(offer);
+
+          await new Promise((resolve) => {
+            if (net.pc.iceGatheringState === "complete") resolve();
+            else {
+              net.pc.onicegatheringstatechange = () => {
+                if (net.pc.iceGatheringState === "complete") resolve();
+              };
+              setTimeout(resolve, 1200);
+            }
+          });
+
+          const compact = btoa(JSON.stringify(net.pc.localDescription));
+          document.getElementById("offlineSdpBox").value = compact;
+          st.textContent = "📋 Đã tạo Mã Mời! Gửi mã này cho máy Join.";
+        }
+
+        async function acceptOfflineOfferAndAnswer() {
+          const raw = document.getElementById("offlineSdpBox").value.trim();
+          const st = document.getElementById("offlineStatusText");
+          if (!raw) {
+            st.textContent =
+              "⚠️ Hãy dán Mã Mời của máy Host vào ô trống trước!";
+            return;
+          }
+
+          try {
+            closeNetworkConnections();
+            net.role = "client";
+            const offerDesc = JSON.parse(atob(raw));
+            net.pc = new RTCPeerConnection({ iceServers: [] });
+            net.pc.ondatachannel = (ev) => {
+              net.dc = ev.channel;
+              net.dc.onopen = () => {
+                net.connected = true;
+                st.textContent =
+                  "✅ Đã kết nối LAN/Bluetooth! Chờ Host vào trận...";
+                st.style.color = "#4ade80";
+                sendNetPacket({ type: "hello", name: prefs.callsign });
+              };
+              net.dc.onmessage = (e) => {
+                try {
+                  handleIncomingPacket(JSON.parse(e.data));
+                } catch (_) {}
+              };
+            };
+
+            await net.pc.setRemoteDescription(offerDesc);
+            const answer = await net.pc.createAnswer();
+            await net.pc.setLocalDescription(answer);
+
+            await new Promise((resolve) => {
+              if (net.pc.iceGatheringState === "complete") resolve();
+              else {
+                net.pc.onicegatheringstatechange = () => {
+                  if (net.pc.iceGatheringState === "complete") resolve();
+                };
+                setTimeout(resolve, 1200);
+              }
+            });
+
+            document.getElementById("offlineSdpBox").value = btoa(
+              JSON.stringify(net.pc.localDescription),
+            );
+            st.textContent =
+              "📋 Đã tạo Mã Trả Lời! Sao chép gửi lại cho máy Host.";
+          } catch (e) {
+            st.textContent = "❌ Mã mời không hợp lệ, hãy kiểm tra lại.";
+          }
+        }
+
+        async function finalizeOfflineHostAnswer() {
+          const raw = document.getElementById("offlineSdpBox").value.trim();
+          const st = document.getElementById("offlineStatusText");
+          if (!net.pc || !raw) {
+            st.textContent =
+              "⚠️ Dán Mã Trả Lời từ máy Join vào ô trống rồi bấm Xác Nhận.";
+            return;
+          }
+          try {
+            const answerDesc = JSON.parse(atob(raw));
+            await net.pc.setRemoteDescription(answerDesc);
+            st.textContent = "⏳ Đang đồng bộ kênh dữ liệu trực tiếp...";
+          } catch (e) {
+            st.textContent = "❌ Mã trả lời không khớp.";
+          }
+        }
+
+        // =========================================================================
+        // 6. ARENA DIMENSIONS, RESPONSIVE SCALING & TWIN-STICK TOUCH CONTROLS
+        // =========================================================================
+        const arenaCanvas = document.getElementById("arenaCanvas");
+        const ctx = arenaCanvas.getContext("2d");
+
+        const COLS = 9;
+        const ROWS = 5;
+        const CELL = 104;
+        const MAZE_W = COLS * CELL; // 936
+        const MAZE_H = ROWS * CELL; // 520
+        const WALL_T = 7;
+
+        let viewW = window.innerWidth;
+        let viewH = window.innerHeight;
+        let scaleFactor = 1;
+        let offsetX = 0;
+        let offsetY = 0;
+
+        function resizeArenaCanvas() {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          viewW = window.innerWidth;
+          viewH = window.innerHeight;
+          arenaCanvas.width = Math.floor(viewW * dpr);
+          arenaCanvas.height = Math.floor(viewH * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          const topPad = 78;
+          const botPad = 18;
+          const sidePad = 20;
+          const availW = Math.max(280, viewW - sidePad);
+          const availH = Math.max(200, viewH - topPad - botPad);
+
+          scaleFactor = Math.min(availW / MAZE_W, availH / MAZE_H);
+          offsetX = (viewW - MAZE_W * scaleFactor) * 0.5;
+          offsetY = topPad + (availH - MAZE_H * scaleFactor) * 0.5;
+        }
+
+        window.addEventListener("resize", resizeArenaCanvas);
+
+        // Twin-Stick Layout & Drag-and-Drop Customization
+        const anchorMove = document.getElementById("anchorMove");
+        const anchorAim = document.getElementById("anchorAim");
+        let isEditingStickPos = false;
+
+        function applyStickLayout() {
+          const mPos = prefs.swapped ? prefs.aimPos : prefs.movePos;
+          const aPos = prefs.swapped ? prefs.movePos : prefs.aimPos;
+
+          anchorMove.style.left = `${mPos.x * 100}%`;
+          anchorMove.style.top = `${mPos.y * 100}%`;
+          anchorMove.style.transform = `translate(-50%, -50%) scale(${prefs.stickScale})`;
+
+          anchorAim.style.left = `${aPos.x * 100}%`;
+          anchorAim.style.top = `${aPos.y * 100}%`;
+          anchorAim.style.transform = `translate(-50%, -50%) scale(${prefs.stickScale})`;
+        }
+
+        applyStickLayout();
+
+        function enableDragAnchor(el, posKey) {
+          let dragging = false;
+          el.addEventListener("pointerdown", (e) => {
+            if (!isEditingStickPos) return;
+            e.stopPropagation();
+            dragging = true;
+            el.setPointerCapture(e.pointerId);
+          });
+
+          el.addEventListener("pointermove", (e) => {
+            if (!dragging || !isEditingStickPos) return;
+            const nx = Math.max(
+              0.08,
+              Math.min(0.92, e.clientX / window.innerWidth),
+            );
+            const ny = Math.max(
+              0.18,
+              Math.min(0.92, e.clientY / window.innerHeight),
+            );
+            if (posKey === "movePos") {
+              if (prefs.swapped) prefs.aimPos = { x: nx, y: ny };
+              else prefs.movePos = { x: nx, y: ny };
+            } else {
+              if (prefs.swapped) prefs.movePos = { x: nx, y: ny };
+              else prefs.aimPos = { x: nx, y: ny };
+            }
+            applyStickLayout();
+          });
+
+          el.addEventListener("pointerup", () => {
+            if (dragging) {
+              dragging = false;
+              savePrefs();
+            }
+          });
+        }
+
+        enableDragAnchor(anchorMove, "movePos");
+        enableDragAnchor(anchorAim, "aimPos");
+
+        // Virtual Joysticks with Sensitivity Multiplier on Right Aim Stick
+        const stickInput = {
+          moveX: 0,
+          moveY: 0,
+          aimAngle: null,
+          aimDragging: false,
+          lastRawAngle: null,
+        };
+
+        function bindStick(ringEl, nubEl, isAim) {
+          let pid = null;
+
+          const onMove = (cx, cy) => {
+            const rect = ringEl.getBoundingClientRect();
+            const centerX = rect.left + rect.width * 0.5;
+            const centerY = rect.top + rect.height * 0.5;
+            const maxR = rect.width * 0.38;
+
+            let dx = cx - centerX;
+            let dy = cy - centerY;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxR) {
+              dx = (dx / dist) * maxR;
+              dy = (dy / dist) * maxR;
+            }
+
+            nubEl.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+
+            const nx = dx / maxR;
+            const ny = dy / maxR;
+            const mag = Math.hypot(nx, ny);
+
+            if (!isAim) {
+              stickInput.moveX = mag > 0.12 ? nx : 0;
+              stickInput.moveY = mag > 0.12 ? ny : 0;
+            } else if (mag > 0.14) {
+              const rawAngle = Math.atan2(ny, nx);
+              const controlledUnit = getControlledUnit();
+              if (controlledUnit) {
+                if (
+                  !stickInput.aimDragging ||
+                  stickInput.lastRawAngle === null
+                ) {
+                  // Initial touch sets baseline; apply sensitivity scaling on angular delta
+                  stickInput.aimAngle = rawAngle;
+                } else {
+                  const delta = normAngle(rawAngle - stickInput.lastRawAngle);
+                  stickInput.aimAngle = normAngle(
+                    (stickInput.aimAngle ?? controlledUnit.angle) +
+                      delta * prefs.aimSensitivity,
+                  );
+                }
+                stickInput.lastRawAngle = rawAngle;
+                stickInput.aimDragging = true;
+              }
+            }
+          };
+
+          const onEnd = () => {
+            if (
+              isAim &&
+              stickInput.aimDragging &&
+              !isEditingStickPos &&
+              currentScene === "gameplay"
+            ) {
+              const me = getControlledUnit();
+              if (me && me.alive && me.skillId) {
+                if (net.role === "client") {
+                  net.pendingReleaseSkill = true;
+                } else {
+                  me.triggerMysterySkill();
+                }
+              }
+            }
+            pid = null;
+            nubEl.style.transform = "translate(-50%, -50%)";
+            if (!isAim) {
+              stickInput.moveX = 0;
+              stickInput.moveY = 0;
+            } else {
+              stickInput.aimDragging = false;
+              stickInput.lastRawAngle = null;
+            }
+          };
+
+          ringEl.addEventListener("pointerdown", (e) => {
+            if (isEditingStickPos) return;
+            audio.unlock();
+            pid = e.pointerId;
+            ringEl.setPointerCapture(e.pointerId);
+            onMove(e.clientX, e.clientY);
+          });
+
+          ringEl.addEventListener("pointermove", (e) => {
+            if (e.pointerId === pid && !isEditingStickPos)
+              onMove(e.clientX, e.clientY);
+          });
+
+          ringEl.addEventListener("pointerup", (e) => {
+            if (e.pointerId === pid) onEnd();
+          });
+
+          ringEl.addEventListener("pointercancel", (e) => {
+            if (e.pointerId === pid) onEnd();
+          });
+        }
+
+        bindStick(
+          document.getElementById("ringMove"),
+          document.getElementById("nubMove"),
+          false,
+        );
+        bindStick(
+          document.getElementById("ringAim"),
+          document.getElementById("nubAim"),
+          true,
+        );
+
+        // Desktop Keyboard & Mouse Support
+        const keys = {};
+        const mouse = { x: 0, y: 0, active: false, down: false };
+
+        window.addEventListener("keydown", (e) => {
+          if (
+            [
+              "ArrowUp",
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "Space",
+            ].includes(e.code)
+          ) {
+            e.preventDefault();
+          }
+          keys[e.code] = true;
+
+          if (currentScene !== "gameplay" || matchState.over) return;
+          if (e.code === "Space" || e.code === "KeyE") {
+            const me = getControlledUnit();
+            if (me && me.skillId) {
+              if (net.role === "client") net.pendingReleaseSkill = true;
+              else me.triggerMysterySkill();
+            }
+          }
+          if (
+            (e.code === "Enter" || e.code === "KeyM") &&
+            matchCfg.mode === "2p_local"
+          ) {
+            const p2 = units[1];
+            if (p2 && p2.skillId) p2.triggerMysterySkill();
+          }
+        });
+
+        window.addEventListener("keyup", (e) => {
+          keys[e.code] = false;
+        });
+
+        arenaCanvas.addEventListener("mousemove", (e) => {
+          const rect = arenaCanvas.getBoundingClientRect();
+          mouse.x = (e.clientX - rect.left - offsetX) / scaleFactor;
+          mouse.y = (e.clientY - rect.top - offsetY) / scaleFactor;
+          mouse.active = true;
+        });
+
+        arenaCanvas.addEventListener("mousedown", (e) => {
+          if (
+            e.button === 0 &&
+            currentScene === "gameplay" &&
+            !isEditingStickPos
+          ) {
+            audio.unlock();
+            mouse.down = true;
+          }
+        });
+
+        window.addEventListener("mouseup", (e) => {
+          if (e.button === 0 && mouse.down) {
+            mouse.down = false;
+            if (currentScene === "gameplay" && !matchState.over) {
+              const me = getControlledUnit();
+              if (me && me.skillId) {
+                if (net.role === "client") net.pendingReleaseSkill = true;
+                else me.triggerMysterySkill();
+              }
+            }
+          }
+        });
+
+        function getControlledUnit() {
+          return net.role === "client" ? units[1] : units[0];
+        }
+
+        // =========================================================================
+        // 7. MATCH CONFIGURATION, DYNAMIC MAZE SHIFT & GEOMETRY HELPERS
+        // =========================================================================
+        const matchCfg = {
+          mode: "1p", // '1p', '2p_local', '2p_net'
+          botDiff: "normal", // 'easy', 'normal', 'hard'
+          startingHp: 100,
+          mazeShiftSec: 20, // 0 = off, else seconds between dynamic maze shifts
+          targetWins: 5, // 0 = endless
+          p1Name: prefs.callsign,
+          p2Name: "Bot AI",
+        };
+
+        const matchState = {
+          round: 1,
+          scores: [0, 0],
+          themeIdx: 0,
+          over: false,
+          autoNextTimer: 0,
+          shiftFramesLeft: 0,
+          shakeTime: 0,
+          shakeMag: 0,
+        };
+
+        let grid = [];
+        let walls = [];
+        let units = [];
+        let bullets = [];
+        let crates = [];
+        let beams = [];
+        let particles = [];
+        let popTexts = [];
+        let ambientMotes = [];
+        let crateTimer = 300;
+
+        function closestOnSeg(px, py, x1, y1, x2, y2) {
+          const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+          if (l2 === 0) return { x: x1, y: y1 };
+          const t = Math.max(
+            0,
+            Math.min(1, ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2),
+          );
+          return { x: x1 + t * (x2 - x1), y: y1 + t * (y2 - y1) };
+        }
+
+        function distToSeg(px, py, x1, y1, x2, y2) {
+          const c = closestOnSeg(px, py, x1, y1, x2, y2);
+          return Math.hypot(px - c.x, py - c.y);
+        }
+
+        function segsIntersect(a, b, c, d, p, q, r, s) {
+          const det = (c - a) * (s - q) - (r - p) * (d - b);
+          if (det === 0) return false;
+          const lam = ((s - q) * (r - a) + (p - r) * (s - b)) / det;
+          const gam = ((b - d) * (r - a) + (c - a) * (s - b)) / det;
+          return lam > 0 && lam < 1 && gam > 0 && gam < 1;
+        }
+
+        function lineHitsWall(x1, y1, x2, y2) {
+          for (const w of walls) {
+            if (segsIntersect(x1, y1, x2, y2, w.x1, w.y1, w.x2, w.y2))
+              return true;
+          }
+          return false;
+        }
+
+        function normAngle(a) {
+          while (a > Math.PI) a -= Math.PI * 2;
+          while (a < -Math.PI) a += Math.PI * 2;
+          return a;
+        }
+
+        function posToCell(x, y) {
+          return {
+            r: Math.max(0, Math.min(ROWS - 1, Math.floor(y / CELL))),
+            c: Math.max(0, Math.min(COLS - 1, Math.floor(x / CELL))),
+          };
+        }
+
+        function cellCenter(r, c) {
+          return { x: c * CELL + CELL * 0.5, y: r * CELL + CELL * 0.5 };
+        }
+
+        function bfsPath(start, goal) {
+          const queue = [[start]];
+          const vis = Array.from({ length: ROWS }, () =>
+            Array(COLS).fill(false),
+          );
+          vis[start.r][start.c] = true;
+
+          while (queue.length) {
+            const path = queue.shift();
+            const cur = path[path.length - 1];
+            if (cur.r === goal.r && cur.c === goal.c) return path;
+
+            const cell = grid[cur.r][cur.c];
+            const dirs = [];
+            if (!cell.top && cur.r > 0) dirs.push({ r: cur.r - 1, c: cur.c });
+            if (!cell.bottom && cur.r < ROWS - 1)
+              dirs.push({ r: cur.r + 1, c: cur.c });
+            if (!cell.left && cur.c > 0) dirs.push({ r: cur.r, c: cur.c - 1 });
+            if (!cell.right && cur.c < COLS - 1)
+              dirs.push({ r: cur.r, c: cur.c + 1 });
+
+            for (const n of dirs) {
+              if (!vis[n.r][n.c]) {
+                vis[n.r][n.c] = true;
+                queue.push([...path, n]);
+              }
+            }
+          }
+          return [start];
+        }
+
+        function castRay(
+          x0,
+          y0,
+          angle,
+          maxBounces,
+          pierceWalls = false,
+          targetUnit = null,
+        ) {
+          const pts = [{ x: x0, y: y0 }];
+          let x = x0,
+            y = y0;
+          let vx = Math.cos(angle),
+            vy = Math.sin(angle);
+          let bounces = 0,
+            hitTarget = false;
+
+          for (let step = 0; step < 340; step++) {
+            x += vx * 3.5;
+            y += vy * 3.5;
+
+            if (
+              targetUnit &&
+              step > 10 &&
+              Math.hypot(x - targetUnit.x, y - targetUnit.y) <
+                targetUnit.radius + 4
+            ) {
+              pts.push({ x, y });
+              return { pts, hitTarget: true, bounces };
+            }
+
+            if (pierceWalls) {
+              if (x <= 0 || x >= MAZE_W || y <= 0 || y >= MAZE_H) {
+                pts.push({
+                  x: Math.max(0, Math.min(MAZE_W, x)),
+                  y: Math.max(0, Math.min(MAZE_H, y)),
+                });
+                return { pts, hitTarget, bounces };
+              }
+              continue;
+            }
+
+            for (const w of walls) {
+              const c = closestOnSeg(x, y, w.x1, w.y1, w.x2, w.y2);
+              const dx = x - c.x,
+                dy = y - c.y;
+              const d = Math.hypot(dx, dy);
+              if (d < WALL_T * 0.5 + 1.5) {
+                pts.push({ x, y });
+                if (bounces >= maxBounces) return { pts, hitTarget, bounces };
+
+                let nx = 0,
+                  ny = 0;
+                if (w.type === "h" && c.x > w.x1 && c.x < w.x2)
+                  ny = dy >= 0 ? 1 : -1;
+                else if (w.type === "v" && c.y > w.y1 && c.y < w.y2)
+                  nx = dx >= 0 ? 1 : -1;
+                else if (d > 0) {
+                  nx = dx / d;
+                  ny = dy / d;
+                } else ny = -1;
+
+                x += nx * 3;
+                y += ny * 3;
+                const dot = vx * nx + vy * ny;
+                vx -= 2 * dot * nx;
+                vy -= 2 * dot * ny;
+                bounces++;
+                break;
+              }
+            }
+          }
+          pts.push({ x, y });
+          return { pts, hitTarget, bounces };
+        }
+
+        // Generates a random maze; when keepPlayerPositions is true, clears any wall overlapping both players' exact (x, y)
+        function buildMaze(keepPlayerPositions = false) {
+          grid = Array.from({ length: ROWS }, (_, r) =>
+            Array.from({ length: COLS }, (_, c) => ({
+              r,
+              c,
+              visited: false,
+              top: true,
+              right: true,
+              bottom: true,
+              left: true,
+            })),
+          );
+
+          const stack = [grid[0][0]];
+          grid[0][0].visited = true;
+
+          while (stack.length) {
+            const cur = stack[stack.length - 1];
+            const opts = [];
+            if (cur.r > 0 && !grid[cur.r - 1][cur.c].visited)
+              opts.push({ n: grid[cur.r - 1][cur.c], d: "top" });
+            if (cur.c < COLS - 1 && !grid[cur.r][cur.c + 1].visited)
+              opts.push({ n: grid[cur.r][cur.c + 1], d: "right" });
+            if (cur.r < ROWS - 1 && !grid[cur.r + 1][cur.c].visited)
+              opts.push({ n: grid[cur.r + 1][cur.c], d: "bottom" });
+            if (cur.c > 0 && !grid[cur.r][cur.c - 1].visited)
+              opts.push({ n: grid[cur.r][cur.c - 1], d: "left" });
+
+            if (opts.length) {
+              const pick = opts[Math.floor(Math.random() * opts.length)];
+              if (pick.d === "top") {
+                cur.top = false;
+                pick.n.bottom = false;
+              }
+              if (pick.d === "right") {
+                cur.right = false;
+                pick.n.left = false;
+              }
+              if (pick.d === "bottom") {
+                cur.bottom = false;
+                pick.n.top = false;
+              }
+              if (pick.d === "left") {
+                cur.left = false;
+                pick.n.right = false;
+              }
+              pick.n.visited = true;
+              stack.push(pick.n);
+            } else {
+              stack.pop();
+            }
+          }
+
+          for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+              if (r < ROWS - 1 && grid[r][c].bottom && Math.random() < 0.28) {
+                grid[r][c].bottom = false;
+                grid[r + 1][c].top = false;
+              }
+              if (c < COLS - 1 && grid[r][c].right && Math.random() < 0.28) {
+                grid[r][c].right = false;
+                grid[r][c + 1].left = false;
+              }
+            }
+          }
+
+          const nextWalls = [
+            { x1: 0, y1: 0, x2: MAZE_W, y2: 0, type: "h", outer: true },
+            {
+              x1: 0,
+              y1: MAZE_H,
+              x2: MAZE_W,
+              y2: MAZE_H,
+              type: "h",
+              outer: true,
+            },
+            { x1: 0, y1: 0, x2: 0, y2: MAZE_H, type: "v", outer: true },
+            {
+              x1: MAZE_W,
+              y1: 0,
+              x2: MAZE_W,
+              y2: MAZE_H,
+              type: "v",
+              outer: true,
+            },
+          ];
+
+          for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+              const x = c * CELL;
+              const y = r * CELL;
+
+              if (r < ROWS - 1 && grid[r][c].bottom) {
+                const seg = {
+                  x1: x,
+                  y1: y + CELL,
+                  x2: x + CELL,
+                  y2: y + CELL,
+                  type: "h",
+                  outer: false,
+                };
+                if (
+                  keepPlayerPositions &&
+                  units.some(
+                    (u) =>
+                      u.alive &&
+                      distToSeg(u.x, u.y, seg.x1, seg.y1, seg.x2, seg.y2) <
+                        u.radius + 14,
+                  )
+                ) {
+                  grid[r][c].bottom = false;
+                  grid[r + 1][c].top = false;
+                } else {
+                  nextWalls.push(seg);
+                }
+              }
+
+              if (c < COLS - 1 && grid[r][c].right) {
+                const seg = {
+                  x1: x + CELL,
+                  y1: y,
+                  x2: x + CELL,
+                  y2: y + CELL,
+                  type: "v",
+                  outer: false,
+                };
+                if (
+                  keepPlayerPositions &&
+                  units.some(
+                    (u) =>
+                      u.alive &&
+                      distToSeg(u.x, u.y, seg.x1, seg.y1, seg.x2, seg.y2) <
+                        u.radius + 14,
+                  )
+                ) {
+                  grid[r][c].right = false;
+                  grid[r][c + 1].left = false;
+                } else {
+                  nextWalls.push(seg);
+                }
+              }
+            }
+          }
+
+          walls = nextWalls;
+        }
+
+        function triggerDynamicMazeShift() {
+          // Pick a different map color theme
+          matchState.themeIdx =
+            (matchState.themeIdx +
+              1 +
+              Math.floor(Math.random() * (THEMES.length - 1))) %
+            THEMES.length;
+          // Rebuild maze walls while keeping both players' exact (x, y) coordinates!
+          buildMaze(true);
+          audio.mazeShift();
+          triggerHaptic(35);
+          triggerShake(6, 12);
+
+          for (const u of units) {
+            if (u.alive) {
+              spawnBurst(u.x, u.y, "#38bdf8", 16);
+              addPopText(u.x, u.y - 26, "🌀 ĐỔI MÊ CUNG!", "#38bdf8");
+            }
+          }
+          if (net.role === "host")
+            sendNetPacket({ type: "sfx", fn: "mazeShift" });
+        }
+
+        // =========================================================================
+        // 8. MECHA CORE & PROJECTILE CLASSES (WITH FRAG SHRAPNEL SELF-DAMAGE)
+        // =========================================================================
+        class MechaUnit {
+          constructor(idx, x, y, angle, palette, isBot) {
+            this.idx = idx;
+            this.x = x;
+            this.y = y;
+            this.angle = angle;
+            this.palette = palette;
+            this.isBot = isBot;
+
+            this.radius = 18;
+            this.maxHp = matchCfg.startingHp;
+            this.hp = matchCfg.startingHp;
+            this.alive = true;
+
+            this.buffs = {
+              shield: 0,
+              speed: 0,
+              ricochet: 0,
+              haste: 0,
+              heal: 0,
+            };
+            this.shieldHp = 0;
+            this.maxShieldHp = 35;
+            this.healAccum = 0;
+            this.slowTimer = 0;
+
+            // 3.0s Auto-Fire cycle (180 frames at 60fps)
+            this.fireTimer = 180;
+            this.rapidBurstTimer = 0;
+            this.rapidShotCd = 0;
+
+            // Mystery Box (?) Skill
+            this.skillId = null;
+            this.skillCharges = 0;
+
+            // Dirak-style Hyper Beam ("Đại Pháo Tụ Quang") Lock & Telegraph
+            this.beamCharge = 0;
+            this.beamMaxCharge = 66; // ~1.1s warning
+            this.lockedAngle = 0;
+            this.beamEnd = null;
+
+            this.phaseAnim = Math.random() * 10;
+            this.aiPath = [];
+            this.aiPathCd = 0;
+            this.aiHoldSkill = 0;
+          }
+
+          getFireInterval() {
+            return this.buffs.haste > 0 ? 54 : 180; // 0.9s with Haste vs 3.0s default
+          }
+
+          applyBuff(type) {
+            const info = BUFF_INFO[type];
+            if (!info) return;
+            this.buffs[type] = info.dur; // Non-stacking duration refresh
+
+            if (type === "shield") {
+              this.shieldHp = this.maxShieldHp;
+              addPopText(this.x, this.y - 24, "+35 KHIÊN (10s)", "#fde047");
+            } else if (type === "speed") {
+              addPopText(this.x, this.y - 24, "💨 TĂNG TỐC (7.5s)", "#a5b4fc");
+            } else if (type === "ricochet") {
+              addPopText(this.x, this.y - 24, "💠 ĐẠN NẢY (8.5s)", "#38bdf8");
+            } else if (type === "haste") {
+              if (this.fireTimer > 54) this.fireTimer = 25;
+              addPopText(this.x, this.y - 24, "⚡ TỐC BẮN (7s)", "#fb923c");
+            } else if (type === "heal") {
+              this.healAccum = 0;
+              addPopText(this.x, this.y - 24, "✚ HỒI MÁU DẦN (5s)", "#4ade80");
+            }
+
+            audio.pickup();
+            spawnBurst(this.x, this.y, info.color, 14);
+            if (net.role === "host")
+              sendNetPacket({ type: "sfx", fn: "pickup" });
+          }
+
+          grantMysterySkill(skillId) {
+            const def = MYSTERY_SKILLS[skillId];
+            this.skillId = skillId;
+            this.skillCharges = def.charges;
+            this.aiHoldSkill = 30;
+            audio.mystery();
+            spawnBurst(this.x, this.y, "#c084fc", 18);
+            addPopText(
+              this.x,
+              this.y - 26,
+              `${def.icon} ${def.name}`,
+              "#e879f9",
+            );
+            if (net.role === "host")
+              sendNetPacket({ type: "sfx", fn: "mystery" });
+          }
+
+          takeDamage(dmg, bounceCount = 0, isSelfInflicted = false) {
+            if (!this.alive) return;
+            const val = Math.round(dmg);
+
+            if (this.shieldHp > 0) {
+              const blocked = Math.min(this.shieldHp, val);
+              this.shieldHp -= blocked;
+              const rem = val - blocked;
+              spawnBurst(this.x, this.y, "#facc15", 10);
+              addPopText(this.x, this.y - 22, `-${blocked} GIÁP`, "#fde047");
+              if (this.shieldHp <= 0) this.buffs.shield = 0;
+              if (rem <= 0) return;
+              this.hp = Math.max(0, this.hp - rem);
+            } else {
+              this.hp = Math.max(0, this.hp - val);
+              spawnBurst(this.x, this.y, this.palette.primary, 12);
+            }
+
+            const label = isSelfInflicted
+              ? `-${val} TỰ TRÚNG MẢNH!`
+              : bounceCount > 0
+                ? `-${val} NẢY x${bounceCount}!`
+                : `-${val}`;
+            const col = isSelfInflicted
+              ? "#fb923c"
+              : bounceCount >= 2
+                ? "#f472b6"
+                : bounceCount === 1
+                  ? "#facc15"
+                  : "#f8fafc";
+            addPopText(this.x, this.y - 26, label, col);
+
+            if (this.idx === (net.role === "client" ? 1 : 0)) {
+              triggerHaptic(30);
+            }
+            triggerShake(val >= 35 ? 7 : 3.5, val >= 35 ? 11 : 6);
+
+            if (this.hp <= 0) {
+              this.destroy();
+            }
+          }
+
+          destroy() {
+            if (!this.alive) return;
+            this.alive = false;
+            this.beamCharge = 0;
+            audio.explode();
+            triggerHaptic(70);
+            triggerShake(13, 24);
+            spawnBurst(this.x, this.y, this.palette.primary, 32);
+            spawnBurst(this.x, this.y, "#f97316", 24);
+            if (net.role === "host")
+              sendNetPacket({ type: "sfx", fn: "explode" });
+
+            if (!matchState.over) {
+              matchState.over = true;
+              setTimeout(handleRoundComplete, 520);
+            }
+          }
+
+          update() {
+            if (!this.alive) return;
+            this.phaseAnim += 0.24;
+            if (this.slowTimer > 0) this.slowTimer--;
+
+            for (const k of Object.keys(this.buffs)) {
+              if (this.buffs[k] > 0) {
+                this.buffs[k]--;
+                if (this.buffs[k] <= 0 && k === "shield") this.shieldHp = 0;
+              }
+            }
+
+            // Gradual Heal Over Time (+5 HP every 1.0s for 5.0s)
+            if (this.buffs.heal > 0) {
+              this.healAccum++;
+              if (this.healAccum >= 60) {
+                this.healAccum = 0;
+                if (this.hp < this.maxHp) {
+                  const gain = Math.min(5, this.maxHp - this.hp);
+                  this.hp += gain;
+                  addPopText(this.x, this.y - 24, `+${gain} HP`, "#4ade80");
+                  spawnBurst(this.x, this.y, "#4ade80", 6);
+                }
+              }
+            }
+
+            // Dirak-style Hyper Beam Charging: LOCKS MOVEMENT & ROTATION
+            if (this.beamCharge > 0) {
+              this.angle = this.lockedAngle;
+              this.beamCharge--;
+              if (this.beamCharge <= 0) {
+                this.executeHyperBeam();
+              }
+              return;
+            }
+
+            // Rapid Overdrive Skill Stream
+            if (this.rapidBurstTimer > 0) {
+              this.rapidBurstTimer--;
+              this.rapidShotCd--;
+              if (this.rapidShotCd <= 0) {
+                this.rapidShotCd = 11;
+                const m = this.getMuzzle();
+                const sx = lineHitsWall(this.x, this.y, m.x, m.y)
+                  ? this.x
+                  : m.x;
+                const sy = lineHitsWall(this.x, this.y, m.x, m.y)
+                  ? this.y
+                  : m.y;
+                bullets.push(
+                  new Bolt(
+                    sx,
+                    sy,
+                    this.angle + (Math.random() - 0.5) * 0.08,
+                    4.9,
+                    this.idx,
+                    "rapid",
+                    9,
+                    this.buffs.ricochet > 0,
+                  ),
+                );
+                audio.rapid();
+              }
+            }
+
+            // Gather Control Input
+            let mx = 0,
+              my = 0,
+              targetAng = null;
+
+            if (this.isBot) {
+              const ai = this.computeAI();
+              mx = ai.mx;
+              my = ai.my;
+              targetAng = ai.angle;
+              if (ai.fireSkill && this.skillId) this.triggerMysterySkill();
+            } else if (this.idx === 0) {
+              if (Math.hypot(stickInput.moveX, stickInput.moveY) > 0.05) {
+                mx = stickInput.moveX;
+                my = stickInput.moveY;
+              } else {
+                if (keys["KeyW"] || (matchCfg.mode === "1p" && keys["ArrowUp"]))
+                  my -= 1;
+                if (
+                  keys["KeyS"] ||
+                  (matchCfg.mode === "1p" && keys["ArrowDown"])
+                )
+                  my += 1;
+                if (
+                  keys["KeyA"] ||
+                  (matchCfg.mode === "1p" && keys["ArrowLeft"])
+                )
+                  mx -= 1;
+                if (
+                  keys["KeyD"] ||
+                  (matchCfg.mode === "1p" && keys["ArrowRight"])
+                )
+                  mx += 1;
+                const l = Math.hypot(mx, my);
+                if (l > 0) {
+                  mx /= l;
+                  my /= l;
+                }
+              }
+
+              if (stickInput.aimDragging && stickInput.aimAngle !== null) {
+                targetAng = stickInput.aimAngle;
+              } else if (matchCfg.mode !== "2p_local" && mouse.active) {
+                targetAng = Math.atan2(mouse.y - this.y, mouse.x - this.x);
+              }
+            } else if (this.idx === 1) {
+              if (matchCfg.mode === "2p_net") {
+                mx = net.remoteInput.mx;
+                my = net.remoteInput.my;
+                if (net.remoteInput.aimAngle !== null)
+                  targetAng = net.remoteInput.aimAngle;
+                if (net.remoteInput.releaseSkill && this.skillId) {
+                  net.remoteInput.releaseSkill = false;
+                  this.triggerMysterySkill();
+                }
+              } else {
+                if (keys["ArrowUp"]) my -= 1;
+                if (keys["ArrowDown"]) my += 1;
+                if (keys["ArrowLeft"]) mx -= 1;
+                if (keys["ArrowRight"]) mx += 1;
+                const l = Math.hypot(mx, my);
+                if (l > 0) {
+                  mx /= l;
+                  my /= l;
+                  targetAng = Math.atan2(my, mx);
+                }
+              }
+            }
+
+            if (targetAng !== null) {
+              this.angle += normAngle(targetAng - this.angle) * 0.34;
+            }
+
+            let spd = 2.25;
+            if (this.buffs.speed > 0) spd *= 1.4;
+            if (this.slowTimer > 0) spd *= 0.55;
+
+            if (Math.hypot(mx, my) > 0.05) {
+              this.x += mx * spd;
+              this.slideWalls();
+              this.y += my * spd;
+              this.slideWalls();
+            } else {
+              this.slideWalls();
+            }
+
+            // 3.0s Auto-Fire Timer
+            this.fireTimer--;
+            if (this.fireTimer <= 0) {
+              this.fireAutoShot();
+              this.fireTimer = this.getFireInterval();
+            }
+          }
+
+          slideWalls() {
+            const pad = this.radius + WALL_T * 0.5;
+            for (const w of walls) {
+              const c = closestOnSeg(this.x, this.y, w.x1, w.y1, w.x2, w.y2);
+              const dx = this.x - c.x,
+                dy = this.y - c.y;
+              const d = Math.hypot(dx, dy);
+              if (d < pad) {
+                if (d === 0) this.x += 1;
+                else {
+                  const push = pad - d;
+                  this.x += (dx / d) * push;
+                  this.y += (dy / d) * push;
+                }
+              }
+            }
+          }
+
+          getMuzzle() {
+            return {
+              x: this.x + Math.cos(this.angle) * 26,
+              y: this.y + Math.sin(this.angle) * 26,
+            };
+          }
+
+          fireAutoShot() {
+            if (!this.alive) return;
+            const m = this.getMuzzle();
+            const sx = lineHitsWall(this.x, this.y, m.x, m.y) ? this.x : m.x;
+            const sy = lineHitsWall(this.x, this.y, m.x, m.y) ? this.y : m.y;
+
+            // Normal auto-fire bullets DO NOT bounce unless Ricochet Buff is active!
+            const canBounce = this.buffs.ricochet > 0;
+            const dmg = this.buffs.haste > 0 ? 16 : 22;
+            bullets.push(
+              new Bolt(
+                sx,
+                sy,
+                this.angle,
+                4.35,
+                this.idx,
+                "normal",
+                dmg,
+                canBounce,
+              ),
+            );
+            audio.shoot();
+          }
+
+          triggerMysterySkill() {
+            if (!this.alive || !this.skillId || this.beamCharge > 0) return;
+            const sk = this.skillId;
+            const m = this.getMuzzle();
+            const sx = lineHitsWall(this.x, this.y, m.x, m.y) ? this.x : m.x;
+            const sy = lineHitsWall(this.x, this.y, m.x, m.y) ? this.y : m.y;
+
+            if (sk === "beam") {
+              this.lockedAngle = this.angle;
+              this.beamCharge = this.beamMaxCharge;
+              const ray = castRay(this.x, this.y, this.lockedAngle, 0, true);
+              this.beamEnd = ray.pts[ray.pts.length - 1];
+              this.consumeSkill();
+              audio.chargeBeam();
+              if (net.role === "host")
+                sendNetPacket({ type: "sfx", fn: "chargeBeam" });
+            } else if (sk === "frag") {
+              bullets.push(
+                new Bolt(sx, sy, this.angle, 4.0, this.idx, "frag", 18, true),
+              );
+              audio.shoot();
+              this.consumeSkill();
+            } else if (sk === "rapid") {
+              this.rapidBurstTimer = 330; // 5.5s rapid barrage
+              this.rapidShotCd = 0;
+              this.consumeSkill();
+            } else if (sk === "homing") {
+              bullets.push(
+                new Bolt(
+                  sx,
+                  sy,
+                  this.angle,
+                  3.85,
+                  this.idx,
+                  "homing",
+                  35,
+                  true,
+                ),
+              );
+              audio.prism();
+              this.consumeSkill();
+            } else if (sk === "prism") {
+              for (const off of [-0.24, -0.12, 0, 0.12, 0.24]) {
+                bullets.push(
+                  new Bolt(
+                    sx,
+                    sy,
+                    this.angle + off,
+                    4.7,
+                    this.idx,
+                    "prism",
+                    15,
+                    true,
+                  ),
+                );
+              }
+              audio.prism();
+              this.consumeSkill();
+            } else if (sk === "phase") {
+              let bx = this.x,
+                by = this.y;
+              for (let d = 145; d >= 25; d -= 10) {
+                const tx = this.x + Math.cos(this.angle) * d;
+                const ty = this.y + Math.sin(this.angle) * d;
+                if (tx < 24 || tx > MAZE_W - 24 || ty < 24 || ty > MAZE_H - 24)
+                  continue;
+                if (
+                  !walls.some(
+                    (w) =>
+                      distToSeg(tx, ty, w.x1, w.y1, w.x2, w.y2) <
+                      this.radius + WALL_T,
+                  )
+                ) {
+                  bx = tx;
+                  by = ty;
+                  break;
+                }
+              }
+              spawnBurst(this.x, this.y, "#c084fc", 16);
+              this.x = bx;
+              this.y = by;
+              spawnBurst(this.x, this.y, "#e879f9", 22);
+              audio.prism();
+
+              for (const u of units) {
+                if (
+                  u.idx !== this.idx &&
+                  u.alive &&
+                  Math.hypot(u.x - this.x, u.y - this.y) < 120
+                ) {
+                  u.slowTimer = 180;
+                  u.takeDamage(20, 0, false);
+                }
+              }
+              this.consumeSkill();
+            }
+          }
+
+          consumeSkill() {
+            this.skillCharges--;
+            if (this.skillCharges <= 0) this.skillId = null;
+          }
+
+          executeHyperBeam() {
+            if (!this.alive || !this.beamEnd) return;
+            audio.fireBeam();
+            triggerShake(12, 20);
+            if (net.role === "host")
+              sendNetPacket({ type: "sfx", fn: "fireBeam" });
+
+            beams.push({
+              x1: this.x,
+              y1: this.y,
+              x2: this.beamEnd.x,
+              y2: this.beamEnd.y,
+              life: 26,
+              maxLife: 26,
+            });
+
+            for (const u of units) {
+              if (
+                u.idx !== this.idx &&
+                u.alive &&
+                distToSeg(
+                  u.x,
+                  u.y,
+                  this.x,
+                  this.y,
+                  this.beamEnd.x,
+                  this.beamEnd.y,
+                ) <=
+                  u.radius + 26
+              ) {
+                u.takeDamage(60, 0, false);
+              }
+            }
+          }
+
+          computeAI() {
+            const enemy = units.find((u) => u.idx !== this.idx && u.alive);
+            if (!enemy)
+              return { mx: 0, my: 0, angle: this.angle, fireSkill: false };
+            const diff = matchCfg.botDiff;
+
+            if (diff !== "easy" && enemy.beamCharge > 0 && enemy.beamEnd) {
+              if (
+                distToSeg(
+                  this.x,
+                  this.y,
+                  enemy.x,
+                  enemy.y,
+                  enemy.beamEnd.x,
+                  enemy.beamEnd.y,
+                ) < 52
+              ) {
+                const perp = enemy.lockedAngle + Math.PI * 0.5;
+                return {
+                  mx: Math.cos(perp),
+                  my: Math.sin(perp),
+                  angle: perp,
+                  fireSkill: false,
+                };
+              }
+            }
+
+            if (diff !== "easy") {
+              const r = diff === "hard" ? 115 : 88;
+              for (const b of bullets) {
+                if (b.owner === this.idx && b.kind !== "shrapnel") continue;
+                if (Math.hypot(b.x - this.x, b.y - this.y) < r) {
+                  const toMe = Math.atan2(this.y - b.y, this.x - b.x);
+                  if (Math.abs(normAngle(toMe - b.angle)) < 0.65) {
+                    const ev = b.angle + Math.PI * 0.5;
+                    return {
+                      mx: Math.cos(ev),
+                      my: Math.sin(ev),
+                      angle: ev,
+                      fireSkill: false,
+                    };
+                  }
+                }
+              }
+            }
+
+            let goal = { x: enemy.x, y: enemy.y };
+            if (crates.length > 0 && diff !== "easy") {
+              let best = null,
+                bestD = diff === "hard" ? 480 : 320;
+              for (const c of crates) {
+                if (c.kind === "heal" && this.hp < this.maxHp * 0.75) {
+                  best = c;
+                  break;
+                }
+                const d = Math.hypot(c.x - this.x, c.y - this.y);
+                if (d < bestD) {
+                  bestD = d;
+                  best = c;
+                }
+              }
+              if (best) goal = { x: best.x, y: best.y };
+            }
+
+            this.aiPathCd--;
+            if (this.aiPathCd <= 0) {
+              this.aiPathCd = diff === "easy" ? 28 : 15;
+              this.aiPath = bfsPath(
+                posToCell(this.x, this.y),
+                posToCell(goal.x, goal.y),
+              );
+            }
+
+            const wp =
+              this.aiPath.length > 1
+                ? cellCenter(this.aiPath[1].r, this.aiPath[1].c)
+                : goal;
+            const moveAng = Math.atan2(wp.y - this.y, wp.x - this.x);
+            let mx = Math.cos(moveAng),
+              my = Math.sin(moveAng);
+            let aimAng = moveAng,
+              fireSkill = false;
+
+            const dEnemy = Math.hypot(enemy.x - this.x, enemy.y - this.y);
+            const clear = !lineHitsWall(this.x, this.y, enemy.x, enemy.y);
+
+            if (clear && dEnemy < 460) {
+              aimAng = Math.atan2(enemy.y - this.y, enemy.x - this.x);
+              if (diff === "easy") aimAng += (Math.random() - 0.5) * 0.25;
+              if (dEnemy < 165) {
+                mx = -Math.cos(aimAng) * 0.65;
+                my = -Math.sin(aimAng) * 0.65;
+              } else if (dEnemy < 250) {
+                mx = 0;
+                my = 0;
+              }
+
+              if (this.skillId) {
+                this.aiHoldSkill--;
+                if (this.aiHoldSkill <= 0) fireSkill = true;
+              }
+            } else if (
+              this.skillId === "beam" &&
+              dEnemy < 420 &&
+              diff !== "easy"
+            ) {
+              aimAng = Math.atan2(enemy.y - this.y, enemy.x - this.x);
+              this.aiHoldSkill--;
+              if (this.aiHoldSkill <= 0) fireSkill = true;
+            } else if (this.buffs.ricochet > 0 && diff === "hard") {
+              for (let i = 0; i < 16; i++) {
+                const a = (Math.PI * 2 * i) / 16;
+                if (castRay(this.x, this.y, a, 2, false, enemy).hitTarget) {
+                  aimAng = a;
+                  break;
+                }
+              }
+            }
+
+            return { mx, my, angle: aimAng, fireSkill };
+          }
+
+          draw(ctx) {
+            if (!this.alive) return;
+
+            // Dirak-style Hyper Beam Warning Telegraph
+            if (this.beamCharge > 0 && this.beamEnd) {
+              const prog = 1 - this.beamCharge / this.beamMaxCharge;
+              ctx.save();
+              ctx.beginPath();
+              ctx.moveTo(this.x, this.y);
+              ctx.lineTo(this.beamEnd.x, this.beamEnd.y);
+              ctx.strokeStyle = `rgba(239, 68, 68, ${0.18 + prog * 0.68})`;
+              ctx.lineWidth = 6 + prog * 42;
+              ctx.lineCap = "round";
+              ctx.stroke();
+
+              ctx.strokeStyle = `rgba(254, 240, 138, ${0.25 + prog * 0.72})`;
+              ctx.lineWidth = 2 + prog * 12;
+              ctx.stroke();
+              ctx.restore();
+            }
+
+            // Solid Directional Pointer ONLY when holding a Mystery Crate (?) skill (NO dashed line)
+            const meIdx = net.role === "client" ? 1 : 0;
+            if (
+              this.idx === meIdx &&
+              this.skillId &&
+              this.beamCharge <= 0 &&
+              (stickInput.aimDragging || mouse.down)
+            ) {
+              const def = MYSTERY_SKILLS[this.skillId];
+              ctx.save();
+              ctx.translate(this.x, this.y);
+              ctx.rotate(this.angle);
+              ctx.beginPath();
+              ctx.moveTo(46, 0);
+              ctx.lineTo(31, -9);
+              ctx.lineTo(35, 0);
+              ctx.lineTo(31, 9);
+              ctx.closePath();
+              ctx.fillStyle = def.color;
+              ctx.shadowBlur = 10;
+              ctx.shadowColor = def.color;
+              ctx.fill();
+              ctx.restore();
+            }
+
+            ctx.save();
+            ctx.translate(this.x, this.y);
+
+            // Shield Bubble
+            if (this.shieldHp > 0) {
+              const a = 0.25 + 0.14 * Math.sin(this.phaseAnim * 1.4);
+              ctx.beginPath();
+              ctx.arc(0, 0, this.radius + 9, 0, Math.PI * 2);
+              ctx.fillStyle = `rgba(250, 204, 21, ${a * 0.45})`;
+              ctx.fill();
+              ctx.lineWidth = 2.4;
+              ctx.strokeStyle = `rgba(250, 204, 21, ${0.65 + a})`;
+              ctx.stroke();
+            }
+
+            // Speed / Heal Rings
+            if (this.buffs.speed > 0) {
+              ctx.beginPath();
+              ctx.arc(0, 0, this.radius + 5, 0, Math.PI * 2);
+              ctx.strokeStyle = "rgba(129, 140, 248, 0.78)";
+              ctx.lineWidth = 1.8;
+              ctx.stroke();
+            }
+            if (this.buffs.heal > 0) {
+              ctx.beginPath();
+              ctx.arc(0, 0, this.radius + 7, 0, Math.PI * 2);
+              ctx.strokeStyle = "rgba(74, 222, 128, 0.78)";
+              ctx.lineWidth = 1.8;
+              ctx.stroke();
+            }
+
+            // 3.0s Auto-Fire Charge Gauge
+            if (this.beamCharge <= 0) {
+              const total = this.getFireInterval();
+              const pct = 1 - Math.min(1, this.fireTimer / total);
+              ctx.beginPath();
+              ctx.arc(
+                0,
+                0,
+                this.radius + 4,
+                -Math.PI * 0.5,
+                -Math.PI * 0.5 + Math.PI * 2 * pct,
+              );
+              ctx.strokeStyle =
+                this.buffs.haste > 0
+                  ? "#fb923c"
+                  : pct > 0.85
+                    ? "#facc15"
+                    : "rgba(255,255,255,0.42)";
+              ctx.lineWidth = 2.2;
+              ctx.stroke();
+            }
+
+            ctx.rotate(this.angle);
+
+            // Thruster Flame
+            const fl =
+              (this.buffs.speed > 0 ? 15 : 9) +
+              Math.sin(this.phaseAnim * 2) * 3;
+            ctx.beginPath();
+            ctx.moveTo(-15, -6);
+            ctx.lineTo(-15 - fl, 0);
+            ctx.lineTo(-15, 6);
+            ctx.closePath();
+            ctx.fillStyle =
+              this.buffs.speed > 0 ? "#818cf8" : this.palette.glow;
+            ctx.fill();
+
+            // Rapid Overdrive Twin Side Cannons
+            if (this.rapidBurstTimer > 0) {
+              ctx.fillStyle = "#ea580c";
+              ctx.strokeStyle = "#090d16";
+              ctx.lineWidth = 1.6;
+              ctx.fillRect(4, -17, 20, 5);
+              ctx.strokeRect(4, -17, 20, 5);
+              ctx.fillRect(4, 12, 20, 5);
+              ctx.strokeRect(4, 12, 20, 5);
+            }
+
+            // Mecha Hull
+            ctx.beginPath();
+            ctx.moveTo(19, 0);
+            ctx.lineTo(8, -15);
+            ctx.lineTo(-14, -13);
+            ctx.lineTo(-18, 0);
+            ctx.lineTo(-14, 13);
+            ctx.lineTo(8, 15);
+            ctx.closePath();
+            ctx.fillStyle = this.palette.dark;
+            ctx.fill();
+            ctx.lineWidth = 2.2;
+            ctx.strokeStyle = this.palette.primary;
+            ctx.stroke();
+
+            // Turret Barrel (turns golden when Ricochet Buff is active)
+            ctx.fillStyle =
+              this.buffs.ricochet > 0 ? "#facc15" : this.palette.primary;
+            ctx.strokeStyle = "#090d16";
+            ctx.lineWidth = 1.8;
+            ctx.fillRect(6, -3.5, 20, 7);
+            ctx.strokeRect(6, -3.5, 20, 7);
+
+            // Core Reactor
+            const grad = ctx.createRadialGradient(-2, -2, 1, 0, 0, 10);
+            grad.addColorStop(0, "#ffffff");
+            grad.addColorStop(0.5, this.palette.primary);
+            grad.addColorStop(1, this.palette.dark);
+            ctx.beginPath();
+            ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.lineWidth = 1.8;
+            ctx.strokeStyle = "#090d16";
+            ctx.stroke();
+
+            // Hyper Beam Plasma Orb Attachment
+            if (this.skillId === "beam" || this.beamCharge > 0) {
+              const rOrb =
+                this.beamCharge > 0
+                  ? 7 + (1 - this.beamCharge / this.beamMaxCharge) * 7
+                  : 6.5;
+              ctx.beginPath();
+              ctx.arc(25, 0, rOrb, 0, Math.PI * 2);
+              ctx.fillStyle = "#fef08a";
+              ctx.fill();
+              ctx.strokeStyle = "#ef4444";
+              ctx.lineWidth = 2.2;
+              ctx.stroke();
+            } else if (this.skillId === "frag") {
+              ctx.beginPath();
+              ctx.arc(0, 0, 5, 0, Math.PI * 2);
+              ctx.fillStyle = "#f97316";
+              ctx.fill();
+            }
+
+            ctx.restore();
+
+            // Floating HP Bar
+            const bw = 42,
+              bh = 5;
+            const bx = this.x - bw * 0.5,
+              by = this.y - this.radius - 16;
+            ctx.fillStyle = "rgba(2, 6, 23, 0.78)";
+            ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+            ctx.fillStyle = this.palette.primary;
+            ctx.fillRect(bx, by, bw * Math.max(0, this.hp / this.maxHp), bh);
+            if (this.shieldHp > 0) {
+              ctx.fillStyle = "#facc15";
+              ctx.fillRect(
+                bx,
+                by - 3,
+                bw * Math.min(1, this.shieldHp / this.maxShieldHp),
+                2.2,
+              );
+            }
+          }
+        }
+
+        class Bolt {
+          constructor(x, y, angle, speed, owner, kind, baseDmg, canBounce) {
+            this.x = x;
+            this.y = y;
+            this.angle = angle;
+            this.speed = speed;
+            this.vx = Math.cos(angle) * speed;
+            this.vy = Math.sin(angle) * speed;
+            this.owner = owner;
+            this.kind = kind; // 'normal', 'rapid', 'prism', 'frag', 'shrapnel', 'homing'
+            this.baseDmg = baseDmg;
+            this.canBounce = canBounce;
+
+            this.radius = kind === "frag" ? 6.5 : kind === "homing" ? 5 : 4.2;
+            this.age = 0;
+            this.maxAge =
+              kind === "frag" ? 88 : kind === "shrapnel" ? 115 : 350;
+            this.bounces = 0;
+            this.alive = true;
+            this.trail = [];
+          }
+
+          update() {
+            if (!this.alive) return;
+            this.age++;
+
+            if (this.age >= this.maxAge) {
+              if (this.kind === "frag") this.explodeIntoShrapnel();
+              else this.alive = false;
+              return;
+            }
+
+            if (this.kind === "homing" && this.age > 14) {
+              const target = units.find((u) => u.idx !== this.owner && u.alive);
+              if (target) {
+                const path = bfsPath(
+                  posToCell(this.x, this.y),
+                  posToCell(target.x, target.y),
+                );
+                const aim =
+                  path.length > 1 &&
+                  lineHitsWall(this.x, this.y, target.x, target.y)
+                    ? cellCenter(path[1].r, path[1].c)
+                    : { x: target.x, y: target.y };
+                const want = Math.atan2(aim.y - this.y, aim.x - this.x);
+                this.angle += Math.max(
+                  -0.085,
+                  Math.min(0.085, normAngle(want - this.angle)),
+                );
+                this.vx = Math.cos(this.angle) * this.speed;
+                this.vy = Math.sin(this.angle) * this.speed;
+              }
+            }
+
+            this.trail.push({ x: this.x, y: this.y });
+            if (this.trail.length > 8) this.trail.shift();
+
+            const steps = 3;
+            for (let s = 0; s < steps; s++) {
+              this.x += this.vx / steps;
+              this.y += this.vy / steps;
+              this.checkWallImpact();
+              if (!this.alive) return;
+            }
+
+            // Hit Detection:
+            // Normal bullets NEVER hurt the owner, EXCEPT exploded Frag Shrapnel ('shrapnel') DOES hurt owner after brief arming!
+            for (const u of units) {
+              if (!u.alive) continue;
+              if (u.idx === this.owner) {
+                if (this.kind !== "shrapnel" || this.age < 10) continue;
+              }
+
+              const r = this.radius + Math.min(2, this.bounces * 0.5);
+              if (Math.hypot(this.x - u.x, this.y - u.y) < u.radius + r) {
+                if (this.kind === "frag") {
+                  this.explodeIntoShrapnel();
+                } else {
+                  this.alive = false;
+                  const mult = 1 + Math.min(3, this.bounces) * 0.25;
+                  const isSelf =
+                    u.idx === this.owner && this.kind === "shrapnel";
+                  u.takeDamage(this.baseDmg * mult, this.bounces, isSelf);
+                }
+                return;
+              }
+            }
+          }
+
+          checkWallImpact() {
+            const hitDist = this.radius + WALL_T * 0.5;
+            let hit = false;
+
+            for (const w of walls) {
+              const c = closestOnSeg(this.x, this.y, w.x1, w.y1, w.x2, w.y2);
+              const dx = this.x - c.x,
+                dy = this.y - c.y;
+              const d = Math.hypot(dx, dy);
+
+              if (d < hitDist) {
+                if (!this.canBounce) {
+                  this.alive = false;
+                  audio.fizzle();
+                  spawnBurst(this.x, this.y, "#94a3b8", 5);
+                  return;
+                }
+
+                let nx = 0,
+                  ny = 0;
+                if (w.type === "h" && c.x > w.x1 && c.x < w.x2)
+                  ny = dy >= 0 ? 1 : -1;
+                else if (w.type === "v" && c.y > w.y1 && c.y < w.y2)
+                  nx = dx >= 0 ? 1 : -1;
+                else if (d > 0) {
+                  nx = dx / d;
+                  ny = dy / d;
+                } else ny = -1;
+
+                const push = hitDist - d + 0.5;
+                this.x += nx * push;
+                this.y += ny * push;
+
+                const dot = this.vx * nx + this.vy * ny;
+                if (dot < 0) {
+                  this.vx -= 2 * dot * nx;
+                  this.vy -= 2 * dot * ny;
+                  this.angle = Math.atan2(this.vy, this.vx);
+                  hit = true;
+                }
+              }
+            }
+
+            if (hit) {
+              this.bounces++;
+              audio.bounce(this.bounces);
+              spawnBurst(
+                this.x,
+                this.y,
+                this.bounces >= 2 ? "#f472b6" : "#facc15",
+                6,
+              );
+              if (this.bounces > 4) this.alive = false;
+              if (this.kind === "shrapnel" && this.bounces > 2)
+                this.alive = false;
+            }
+          }
+
+          explodeIntoShrapnel() {
+            if (!this.alive) return;
+            this.alive = false;
+            audio.explode();
+            triggerShake(6, 10);
+            spawnBurst(this.x, this.y, "#f97316", 18);
+
+            const count = 16;
+            for (let i = 0; i < count; i++) {
+              const a = (Math.PI * 2 * i) / count;
+              bullets.push(
+                new Bolt(
+                  this.x,
+                  this.y,
+                  a,
+                  4.9,
+                  this.owner,
+                  "shrapnel",
+                  13,
+                  true,
+                ),
+              );
+            }
+          }
+
+          draw(ctx) {
+            if (!this.alive) return;
+            let col = this.canBounce ? "#facc15" : "#38bdf8";
+            if (this.bounces >= 2) col = "#f472b6";
+            if (this.kind === "homing") col = "#fb7185";
+            if (this.kind === "shrapnel") col = "#fb923c";
+
+            const r = this.radius + Math.min(2, this.bounces * 0.5);
+            for (let i = 0; i < this.trail.length; i++) {
+              const t = this.trail[i];
+              const ratio = (i + 1) / this.trail.length;
+              ctx.beginPath();
+              ctx.arc(t.x, t.y, r * ratio * 0.85, 0, Math.PI * 2);
+              ctx.fillStyle = col;
+              ctx.globalAlpha = ratio * 0.35;
+              ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.fillStyle = this.kind === "frag" ? "#f97316" : "#ffffff";
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = col;
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // =========================================================================
+        // 9. ARENA PICKUPS, PARTICLES & SNAPSHOT NETWORK SYNC
+        // =========================================================================
+        function spawnCrate() {
+          if (crates.length >= 2) return; // Low clutter: max 2 items on field
+          for (let tries = 0; tries < 25; tries++) {
+            const r = Math.floor(Math.random() * ROWS);
+            const c = Math.floor(Math.random() * COLS);
+            const pt = cellCenter(r, c);
+            if (crates.some((cr) => Math.hypot(cr.x - pt.x, cr.y - pt.y) < 95))
+              continue;
+            if (
+              units.some(
+                (u) => u.alive && Math.hypot(u.x - pt.x, u.y - pt.y) < 80,
+              )
+            )
+              continue;
+
+            const roll = Math.random();
+            let kind = "mystery";
+            if (roll < 0.08)
+              kind = "heal"; // 8% Cục máu hồi phục
+            else if (roll < 0.2)
+              kind = "ricochet"; // 12% Đạn nảy tường
+            else if (roll < 0.32)
+              kind = "haste"; // 12% Tăng tốc bắn
+            else if (roll < 0.42)
+              kind = "shield"; // 10% Khiên năng lượng
+            else if (roll < 0.46) kind = "speed"; // 4% Tăng tốc (giảm mạnh)
+
+            crates.push({ x: pt.x, y: pt.y, kind, pulse: Math.random() * 6 });
+            break;
+          }
+        }
+
+        function addPopText(x, y, text, color) {
+          popTexts.push({ x, y, text, color, life: 48, maxLife: 48 });
+        }
+
+        function spawnBurst(x, y, color, count) {
+          for (let i = 0; i < count; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const spd = 1 + Math.random() * 4.2;
+            particles.push({
+              x,
+              y,
+              vx: Math.cos(a) * spd,
+              vy: Math.sin(a) * spd,
+              size: 2.5 + Math.random() * 3.8,
+              color,
+              life: 24 + Math.random() * 24,
+              maxLife: 48,
+            });
+          }
+        }
+
+        function triggerShake(mag, time) {
+          matchState.shakeMag = Math.max(matchState.shakeMag, mag);
+          matchState.shakeTime = Math.max(matchState.shakeTime, time);
+        }
+
+        function createSnapshot() {
+          return {
+            themeIdx: matchState.themeIdx,
+            round: matchState.round,
+            scores: matchState.scores,
+            shiftFramesLeft: matchState.shiftFramesLeft,
+            walls,
+            crates,
+            beams,
+            bullets: bullets.map((b) => ({
+              x: b.x,
+              y: b.y,
+              angle: b.angle,
+              kind: b.kind,
+              canBounce: b.canBounce,
+              bounces: b.bounces,
+              radius: b.radius,
+            })),
+            units: units.map((u) => ({
+              idx: u.idx,
+              x: u.x,
+              y: u.y,
+              angle: u.angle,
+              hp: u.hp,
+              maxHp: u.maxHp,
+              shieldHp: u.shieldHp,
+              alive: u.alive,
+              buffs: u.buffs,
+              skillId: u.skillId,
+              skillCharges: u.skillCharges,
+              fireTimer: u.fireTimer,
+              beamCharge: u.beamCharge,
+              lockedAngle: u.lockedAngle,
+              beamEnd: u.beamEnd,
+              rapidBurstTimer: u.rapidBurstTimer,
+            })),
+          };
+        }
+
+        function applySnapshot(snap) {
+          if (!snap) return;
+          matchState.themeIdx = snap.themeIdx;
+          matchState.round = snap.round;
+          matchState.scores = snap.scores;
+          matchState.shiftFramesLeft = snap.shiftFramesLeft;
+          walls = snap.walls || [];
+          crates = snap.crates || [];
+          beams = snap.beams || [];
+
+          bullets = (snap.bullets || []).map((b) => {
+            const nb = new Bolt(
+              b.x,
+              b.y,
+              b.angle,
+              0,
+              0,
+              b.kind,
+              0,
+              b.canBounce,
+            );
+            nb.bounces = b.bounces;
+            nb.radius = b.radius;
+            return nb;
+          });
+
+          if (units.length < 2) {
+            units = [
+              new MechaUnit(
+                0,
+                100,
+                100,
+                0,
+                {
+                  primary: "#22d3ee",
+                  dark: "#083344",
+                  glow: "rgba(34,211,238,0.7)",
+                },
+                false,
+              ),
+              new MechaUnit(
+                1,
+                800,
+                400,
+                Math.PI,
+                {
+                  primary: "#fb7185",
+                  dark: "#4c0519",
+                  glow: "rgba(251,113,133,0.7)",
+                },
+                false,
+              ),
+            ];
+          }
+
+          snap.units.forEach((su, i) => {
+            const u = units[i];
+            if (!u) return;
+            Object.assign(u, su);
+          });
+          syncGameplayHud();
+        }
+
+        // =========================================================================
+        // 10. ROUND START, AUTO-NEXT-ROUND & HUD UPDATES
+        // =========================================================================
+        function startNewRound(advance = true) {
+          if (advance) matchState.round++;
+          matchState.over = false;
+          matchState.autoNextTimer = 0;
+          matchState.shiftFramesLeft = matchCfg.mazeShiftSec * 60;
+          document.getElementById("roundOverlay").classList.remove("active");
+
+          bullets = [];
+          crates = [];
+          beams = [];
+          particles = [];
+          popTexts = [];
+          crateTimer = 280;
+
+          matchState.themeIdx = (matchState.themeIdx + 1) % THEMES.length;
+          buildMaze(false);
+
+          ambientMotes = Array.from({ length: 22 }, () => ({
+            x: Math.random() * MAZE_W,
+            y: Math.random() * MAZE_H,
+            vx: (Math.random() - 0.5) * 0.3,
+            vy: -0.15 - Math.random() * 0.25,
+            r: 1 + Math.random() * 2,
+          }));
+
+          const p1Pos = cellCenter(Math.floor(Math.random() * 2), 0);
+          const p2Pos = cellCenter(
+            ROWS - 1 - Math.floor(Math.random() * 2),
+            COLS - 1,
+          );
+
+          units = [
+            new MechaUnit(
+              0,
+              p1Pos.x,
+              p1Pos.y,
+              0,
+              {
+                primary: "#22d3ee",
+                dark: "#083344",
+                glow: "rgba(34, 211, 238, 0.7)",
+              },
+              false,
+            ),
+            new MechaUnit(
+              1,
+              p2Pos.x,
+              p2Pos.y,
+              Math.PI,
+              {
+                primary: "#fb7185",
+                dark: "#4c0519",
+                glow: "rgba(251, 113, 133, 0.7)",
+              },
+              matchCfg.mode === "1p",
+            ),
+          ];
+
+          spawnCrate();
+          syncGameplayHud();
+
+          if (net.role === "host") {
+            sendNetPacket({
+              type: "start_match",
+              hp: matchCfg.startingHp,
+              shiftSec: matchCfg.mazeShiftSec,
+              targetWins: matchCfg.targetWins,
+              snapshot: createSnapshot(),
+            });
+          }
+        }
+
+        function handleRoundComplete() {
+          const u0 = units[0]?.alive;
+          const u1 = units[1]?.alive;
+          let title = "⚡ HÒA VÁN!";
+
+          if (u0 && !u1) {
+            matchState.scores[0]++;
+            title = `🏆 ${matchCfg.p1Name.toUpperCase()} THẮNG VÁN ${matchState.round}!`;
+            if (net.role !== "client") {
+              prefs.totalWins++;
+              savePrefs();
+              document.getElementById("lobbyTotalWins").textContent =
+                `🏆 ${prefs.totalWins} Thắng`;
+            }
+          } else if (u1 && !u0) {
+            matchState.scores[1]++;
+            title = `🏆 ${matchCfg.p2Name.toUpperCase()} THẮNG VÁN ${matchState.round}!`;
+            if (net.role === "client") {
+              prefs.totalWins++;
+              savePrefs();
+              document.getElementById("lobbyTotalWins").textContent =
+                `🏆 ${prefs.totalWins} Thắng`;
+            }
+          }
+
+          syncGameplayHud();
+
+          const target = matchCfg.targetWins;
+          const matchWinner =
+            target > 0 &&
+            (matchState.scores[0] >= target || matchState.scores[1] >= target);
+
+          document.getElementById("roundResultTitle").textContent = matchWinner
+            ? `👑 CHUNG CUỘC: ${matchState.scores[0] >= target ? matchCfg.p1Name : matchCfg.p2Name} VÔ ĐỊCH!`
+            : title;
+          document.getElementById("roundScoreSummary").textContent =
+            `Tỷ số: ${matchState.scores[0]} - ${matchState.scores[1]} ${target > 0 ? `(Chạm ${target})` : ""}`;
+
+          if (matchWinner) {
+            matchState.autoNextTimer = 0;
+            document.getElementById("roundNextCountdown").textContent =
+              "Trận đấu đã kết thúc! Bấm Ván Mới hoặc Về Sảnh.";
+            document.getElementById("btnRoundNextNow").textContent =
+              "🔄 Đấu Lại Từ Đầu";
+          } else {
+            matchState.autoNextTimer = 180; // 3.0s auto next round
+            document.getElementById("btnRoundNextNow").textContent =
+              "⚡ Ván Mới Ngay";
+          }
+
+          document.getElementById("roundOverlay").classList.add("active");
+        }
+
+        function renderBuffPills(unit, el) {
+          if (!unit) {
+            el.innerHTML = "";
+            return;
+          }
+          let html = "";
+          for (const k of Object.keys(BUFF_INFO)) {
+            const rem = unit.buffs[k];
+            if (rem > 0) {
+              const info = BUFF_INFO[k];
+              const pct = Math.max(0, Math.min(100, (rem / info.dur) * 100));
+              html += `
+          <div class="buff-pill" style="border-color:${info.color}66">
+            <div class="buff-pill-top">
+              <span>${info.icon} ${info.label}</span>
+              <span>${(rem / 60).toFixed(1)}s</span>
+            </div>
+            <div class="buff-pill-bar">
+              <div class="buff-pill-fill" style="width:${pct}%;background:${info.color}"></div>
+            </div>
+          </div>`;
+            }
+          }
+          el.innerHTML = html;
+        }
+
+        function syncGameplayHud() {
+          document.getElementById("hudP1Score").textContent =
+            matchState.scores[0];
+          document.getElementById("hudP2Score").textContent =
+            matchState.scores[1];
+          document.getElementById("hudP1Name").textContent = matchCfg.p1Name;
+          document.getElementById("hudP2Name").textContent = matchCfg.p2Name;
+
+          const shiftEl = document.getElementById("hudMazeShift");
+          if (matchCfg.mazeShiftSec > 0) {
+            const sec = Math.ceil(matchState.shiftFramesLeft / 60);
+            shiftEl.textContent = `🌀 Đổi map: ${sec}s`;
+            shiftEl.classList.toggle("warn", sec <= 3);
+          } else {
+            shiftEl.textContent = THEMES[matchState.themeIdx].name;
+            shiftEl.classList.remove("warn");
+          }
+
+          const u0 = units[0],
+            u1 = units[1];
+          if (u0) {
+            document.getElementById("hudP1Hp").textContent =
+              `${Math.ceil(u0.hp)}/${u0.maxHp}`;
+            document.getElementById("hudP1HpBar").style.width =
+              `${(u0.hp / u0.maxHp) * 100}%`;
+            document.getElementById("hudP1ShieldBar").style.width =
+              `${(u0.shieldHp / u0.maxShieldHp) * 100}%`;
+            const s0 = document.getElementById("hudP1Skill");
+            if (u0.skillId) {
+              const d = MYSTERY_SKILLS[u0.skillId];
+              s0.textContent = `${d.icon} ${d.name} (${u0.skillCharges}x)`;
+              s0.classList.add("armed");
+            } else {
+              s0.textContent = `Tự bắn sau ${(u0.fireTimer / 60).toFixed(1)}s`;
+              s0.classList.remove("armed");
+            }
+            renderBuffPills(u0, document.getElementById("hudP1Buffs"));
+          }
+
+          if (u1) {
+            document.getElementById("hudP2Hp").textContent =
+              `${Math.ceil(u1.hp)}/${u1.maxHp}`;
+            document.getElementById("hudP2HpBar").style.width =
+              `${(u1.hp / u1.maxHp) * 100}%`;
+            document.getElementById("hudP2ShieldBar").style.width =
+              `${(u1.shieldHp / u1.maxShieldHp) * 100}%`;
+            const s1 = document.getElementById("hudP2Skill");
+            if (u1.skillId) {
+              const d = MYSTERY_SKILLS[u1.skillId];
+              s1.textContent = `${d.icon} ${d.name}`;
+              s1.classList.add("armed");
+            } else {
+              s1.textContent = `Tự bắn sau ${(u1.fireTimer / 60).toFixed(1)}s`;
+              s1.classList.remove("armed");
+            }
+            renderBuffPills(u1, document.getElementById("hudP2Buffs"));
+          }
+
+          // Update Right Aim Stick visual state for local player
+          const me = getControlledUnit();
+          const ringAim = document.getElementById("ringAim");
+          const nubAim = document.getElementById("nubAim");
+          const capAim = document.getElementById("captionAim");
+          if (me && me.skillId) {
+            const d = MYSTERY_SKILLS[me.skillId];
+            ringAim.classList.add("armed");
+            nubAim.textContent = d.icon;
+            capAim.textContent = "Xoay & Thả Chiêu";
+          } else {
+            ringAim.classList.remove("armed");
+            nubAim.textContent = "";
+            capAim.textContent = "Xoay Hướng";
+          }
+        }
+
+        // =========================================================================
+        // 11. MAIN SIMULATION & RENDER LOOP
+        // =========================================================================
+        function updateGameplay() {
+          if (currentScene !== "gameplay") return;
+
+          // Client sends twin-stick inputs to Host & renders received snapshots
+          if (net.role === "client") {
+            net.syncTick++;
+            if (net.syncTick % 2 === 0) {
+              sendNetPacket({
+                type: "client_input",
+                mx: stickInput.moveX,
+                my: stickInput.moveY,
+                aimAngle: stickInput.aimDragging ? stickInput.aimAngle : null,
+                aimDragging: stickInput.aimDragging,
+                releaseSkill: net.pendingReleaseSkill,
+              });
+              net.pendingReleaseSkill = false;
+            }
+            return;
+          }
+
+          for (const m of ambientMotes) {
+            m.x = (m.x + m.vx + MAZE_W) % MAZE_W;
+            m.y = (m.y + m.vy + MAZE_H) % MAZE_H;
+          }
+
+          if (matchState.over) {
+            if (matchState.autoNextTimer > 0) {
+              matchState.autoNextTimer--;
+              document.getElementById("roundNextCountdown").textContent =
+                `Tự động mở màn mới sau ${(matchState.autoNextTimer / 60).toFixed(1)}s...`;
+              if (matchState.autoNextTimer <= 0) {
+                startNewRound(true);
+                return;
+              }
+            }
+          } else {
+            // Dynamic Maze Shift Countdown
+            if (matchCfg.mazeShiftSec > 0) {
+              matchState.shiftFramesLeft--;
+              if (matchState.shiftFramesLeft <= 0) {
+                matchState.shiftFramesLeft = matchCfg.mazeShiftSec * 60;
+                triggerDynamicMazeShift();
+              }
+            }
+
+            crateTimer--;
+            if (crateTimer <= 0) {
+              crateTimer = 300;
+              spawnCrate();
+            }
+
+            for (const u of units) u.update();
+
+            // Pickup Collision
+            for (let i = crates.length - 1; i >= 0; i--) {
+              const cr = crates[i];
+              cr.pulse += 0.06;
+              for (const u of units) {
+                if (!u.alive) continue;
+                if (Math.hypot(u.x - cr.x, u.y - cr.y) < u.radius + 16) {
+                  if (cr.kind === "mystery") {
+                    u.grantMysterySkill(
+                      MYSTERY_WEIGHTED[
+                        Math.floor(Math.random() * MYSTERY_WEIGHTED.length)
+                      ],
+                    );
+                  } else {
+                    u.applyBuff(cr.kind);
+                  }
+                  crates.splice(i, 1);
+                  break;
+                }
+              }
+            }
+
+            for (let i = bullets.length - 1; i >= 0; i--) {
+              bullets[i].update();
+              if (!bullets[i].alive) bullets.splice(i, 1);
+            }
+          }
+
+          for (let i = beams.length - 1; i >= 0; i--) {
+            beams[i].life--;
+            if (beams[i].life <= 0) beams.splice(i, 1);
+          }
+
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vx *= 0.94;
+            p.vy *= 0.94;
+            p.life--;
+            if (p.life <= 0) particles.splice(i, 1);
+          }
+
+          for (let i = popTexts.length - 1; i >= 0; i--) {
+            const ft = popTexts[i];
+            ft.y -= 0.85;
+            ft.life--;
+            if (ft.life <= 0) popTexts.splice(i, 1);
+          }
+
+          if (matchState.shakeTime > 0) matchState.shakeTime--;
+          syncGameplayHud();
+
+          // Host broadcasts authoritative snapshot at 30Hz
+          if (net.role === "host" && net.connected) {
+            net.syncTick++;
+            if (net.syncTick % 2 === 0) {
+              sendNetPacket({ type: "snapshot", data: createSnapshot() });
+            }
+          }
+        }
+
+        function renderGameplay() {
+          if (currentScene !== "gameplay") return;
+          const th = THEMES[matchState.themeIdx];
+
+          ctx.fillStyle = th.bg;
+          ctx.fillRect(0, 0, viewW, viewH);
+
+          ctx.save();
+          let sx = 0,
+            sy = 0;
+          if (matchState.shakeTime > 0) {
+            sx = (Math.random() - 0.5) * matchState.shakeMag;
+            sy = (Math.random() - 0.5) * matchState.shakeMag;
+          }
+
+          ctx.translate(offsetX + sx, offsetY + sy);
+          ctx.scale(scaleFactor, scaleFactor);
+
+          // Arena Floor & Grid
+          ctx.fillStyle = th.floor;
+          ctx.fillRect(0, 0, MAZE_W, MAZE_H);
+
+          ctx.strokeStyle = th.grid;
+          ctx.lineWidth = 1;
+          for (let c = 1; c < COLS; c++) {
+            ctx.beginPath();
+            ctx.moveTo(c * CELL, 0);
+            ctx.lineTo(c * CELL, MAZE_H);
+            ctx.stroke();
+          }
+          for (let r = 1; r < ROWS; r++) {
+            ctx.beginPath();
+            ctx.moveTo(0, r * CELL);
+            ctx.lineTo(MAZE_W, r * CELL);
+            ctx.stroke();
+          }
+
+          // Ambient Motes
+          ctx.fillStyle = th.mote;
+          for (const m of ambientMotes) {
+            ctx.globalAlpha = 0.22;
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+
+          // Draw Pickups
+          for (const cr of crates) {
+            ctx.save();
+            ctx.translate(cr.x, cr.y + Math.sin(cr.pulse) * 2);
+            const s = 28,
+              h = 14;
+            let col = "#c084fc",
+              bg = "rgba(88, 28, 135, 0.85)",
+              sym = "?";
+            if (cr.kind === "shield") {
+              col = "#facc15";
+              bg = "rgba(113, 63, 18, 0.85)";
+              sym = "🛡️";
+            }
+            if (cr.kind === "speed") {
+              col = "#818cf8";
+              bg = "rgba(49, 46, 129, 0.85)";
+              sym = "💨";
+            }
+            if (cr.kind === "ricochet") {
+              col = "#38bdf8";
+              bg = "rgba(12, 74, 110, 0.85)";
+              sym = "💠";
+            }
+            if (cr.kind === "haste") {
+              col = "#fb923c";
+              bg = "rgba(124, 45, 18, 0.85)";
+              sym = "⚡";
+            }
+            if (cr.kind === "heal") {
+              col = "#4ade80";
+              bg = "rgba(20, 83, 45, 0.88)";
+              sym = "✚";
+            }
+
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = col;
+            ctx.fillStyle = bg;
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 2.4;
+
+            if (cr.kind === "heal") {
+              ctx.beginPath();
+              ctx.arc(0, 0, h, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            } else {
+              ctx.beginPath();
+              ctx.roundRect(-h, -h, s, s, 8);
+              ctx.fill();
+              ctx.stroke();
+            }
+            ctx.shadowBlur = 0;
+
+            ctx.font = "900 15px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = "#ffffff";
+            ctx.fillText(sym, 0, 1);
+            ctx.restore();
+          }
+
+          // Glowing Maze Walls
+          ctx.lineCap = "round";
+          ctx.shadowBlur = 10;
+          ctx.shadowColor = th.wallGlow;
+          ctx.strokeStyle = th.wallFill;
+          ctx.lineWidth = WALL_T + 2;
+          for (const w of walls) {
+            ctx.beginPath();
+            ctx.moveTo(w.x1, w.y1);
+            ctx.lineTo(w.x2, w.y2);
+            ctx.stroke();
+          }
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = th.wallCore;
+          ctx.lineWidth = 2.5;
+          for (const w of walls) {
+            ctx.beginPath();
+            ctx.moveTo(w.x1, w.y1);
+            ctx.lineTo(w.x2, w.y2);
+            ctx.stroke();
+          }
+
+          // Fired Hyper Beams ("Đại Pháo Tụ Quang")
+          for (const b of beams) {
+            const a = b.life / b.maxLife;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(b.x1, b.y1);
+            ctx.lineTo(b.x2, b.y2);
+            ctx.strokeStyle = `rgba(239, 68, 68, ${a * 0.88})`;
+            ctx.lineWidth = 48 * a;
+            ctx.lineCap = "round";
+            ctx.stroke();
+            ctx.strokeStyle = `rgba(255, 255, 255, ${a})`;
+            ctx.lineWidth = 16 * a;
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          for (const b of bullets) b.draw(ctx);
+          for (const u of units) u.draw(ctx);
+
+          for (const p of particles) {
+            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+
+          ctx.textAlign = "center";
+          ctx.font = "900 13px sans-serif";
+          for (const ft of popTexts) {
+            ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+            ctx.fillStyle = "#020617";
+            ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+            ctx.fillStyle = ft.color;
+            ctx.fillText(ft.text, ft.x, ft.y);
+          }
+          ctx.globalAlpha = 1;
+
+          ctx.restore();
+        }
+
+        function mainLoop() {
+          renderLobbyBackdrop();
+          updateGameplay();
+          renderGameplay();
+          requestAnimationFrame(mainLoop);
+        }
+
+        // =========================================================================
+        // 12. UI EVENT WIRING ACROSS ALL SCENES & SETTINGS
+        // =========================================================================
+        function bindOptionGroup(groupId, onSelect) {
+          const group = document.getElementById(groupId);
+          group.querySelectorAll(".opt-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              group
+                .querySelectorAll(".opt-btn")
+                .forEach((b) => b.classList.remove("active"));
+              btn.classList.add("active");
+              onSelect(btn.dataset.val);
+            });
+          });
+        }
+
+        // Lobby Profile & Navigation
+        const inputCallsign = document.getElementById("inputCallsign");
+        inputCallsign.value = prefs.callsign;
+        document.getElementById("lobbyTotalWins").textContent =
+          `🏆 ${prefs.totalWins} Thắng`;
+
+        inputCallsign.addEventListener("input", () => {
+          prefs.callsign = inputCallsign.value.trim() || "Chiến Binh";
+          savePrefs();
+        });
+
+        document.querySelectorAll("[data-nav]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            audio.unlock();
+            switchScene(btn.dataset.nav);
+          });
+        });
+
+        document.getElementById("go1PSetup").addEventListener("click", () => {
+          audio.unlock();
+          switchScene("scene1P");
+        });
+
+        document.getElementById("go2PMulti").addEventListener("click", () => {
+          audio.unlock();
+          switchScene("scene2P");
+          initPeerHost();
+        });
+
+        let returnFromSettingsTo = "sceneLobby";
+        document.getElementById("goSettings").addEventListener("click", () => {
+          audio.unlock();
+          returnFromSettingsTo = "sceneLobby";
+          syncSettingsUI();
+          switchScene("sceneSettings");
+        });
+
+        document
+          .getElementById("btnSettingsBack")
+          .addEventListener("click", () => {
+            switchScene(returnFromSettingsTo);
+          });
+
+        document.getElementById("goGuide").addEventListener("click", () => {
+          audio.unlock();
+          switchScene("sceneGuide");
+        });
+
+        // 1P Setup Options
+        let spCfg = { diff: "normal", hp: 100, shift: 20, target: 5 };
+        bindOptionGroup("spDiffGroup", (v) => (spCfg.diff = v));
+        bindOptionGroup("spHpGroup", (v) => (spCfg.hp = Number(v)));
+        bindOptionGroup("spShiftGroup", (v) => (spCfg.shift = Number(v)));
+        bindOptionGroup("spTargetGroup", (v) => (spCfg.target = Number(v)));
+
+        document.getElementById("btnLaunch1P").addEventListener("click", () => {
+          closeNetworkConnections();
+          matchCfg.mode = "1p";
+          matchCfg.botDiff = spCfg.diff;
+          matchCfg.startingHp = spCfg.hp;
+          matchCfg.mazeShiftSec = spCfg.shift;
+          matchCfg.targetWins = spCfg.target;
+          matchCfg.p1Name = prefs.callsign;
+          const dLabel =
+            spCfg.diff === "easy"
+              ? "Dễ"
+              : spCfg.diff === "hard"
+                ? "Khó"
+                : "Vừa";
+          matchCfg.p2Name = `Bot (${dLabel})`;
+
+          matchState.scores = [0, 0];
+          matchState.round = 1;
+          switchScene("gameplay");
+          startNewRound(false);
+        });
+
+        // 2P Multiplayer Tabs & Host/Join Actions
+        let mpCfg = { hp: 100, shift: 20, target: 5 };
+        bindOptionGroup("mpHpGroup", (v) => (mpCfg.hp = Number(v)));
+        bindOptionGroup("mpShiftGroup", (v) => (mpCfg.shift = Number(v)));
+        bindOptionGroup("mpTargetGroup", (v) => (mpCfg.target = Number(v)));
+
+        document.querySelectorAll(".tab-btn").forEach((tab) => {
+          tab.addEventListener("click", () => {
+            document
+              .querySelectorAll(".tab-btn")
+              .forEach((t) => t.classList.remove("active"));
+            document
+              .querySelectorAll(".mp-pane")
+              .forEach((p) => p.classList.remove("active"));
+            tab.classList.add("active");
+            document.getElementById(tab.dataset.tab).classList.add("active");
+          });
+        });
+
+        document
+          .getElementById("btnCopyRoomCode")
+          .addEventListener("click", () => {
+            if (navigator.clipboard)
+              navigator.clipboard.writeText(net.roomCode).catch(() => {});
+            document.getElementById("hostStatusText").textContent =
+              `📋 Đã sao chép mã phòng #${net.roomCode}!`;
+          });
+
+        document
+          .getElementById("btnRefreshHost")
+          .addEventListener("click", initPeerHost);
+
+        function startHostedOnlineMatch() {
+          matchCfg.mode = "2p_net";
+          matchCfg.startingHp = mpCfg.hp;
+          matchCfg.mazeShiftSec = mpCfg.shift;
+          matchCfg.targetWins = mpCfg.target;
+          matchCfg.p1Name = prefs.callsign;
+          matchState.scores = [0, 0];
+          matchState.round = 1;
+          switchScene("gameplay");
+          startNewRound(false);
+        }
+
+        document
+          .getElementById("btnHostStartMatch")
+          .addEventListener("click", startHostedOnlineMatch);
+
+        document.getElementById("btnJoinRoom").addEventListener("click", () => {
+          const code = document.getElementById("joinCodeInput").value.trim();
+          joinPeerRoom(code);
+        });
+
+        document
+          .getElementById("btnGenOfflineOffer")
+          .addEventListener("click", createOfflineHostOffer);
+        document
+          .getElementById("btnJoinOfflineOffer")
+          .addEventListener("click", acceptOfflineOfferAndAnswer);
+        document
+          .getElementById("btnAcceptOfflineAnswer")
+          .addEventListener("click", finalizeOfflineHostAnswer);
+        document
+          .getElementById("btnCopyOfflineCode")
+          .addEventListener("click", () => {
+            const box = document.getElementById("offlineSdpBox");
+            box.select();
+            if (navigator.clipboard)
+              navigator.clipboard.writeText(box.value).catch(() => {});
+            document.getElementById("offlineStatusText").textContent =
+              "📋 Đã sao chép mã kết nối nội bộ!";
+          });
+
+        document
+          .getElementById("btnStartLocal2P")
+          .addEventListener("click", () => {
+            closeNetworkConnections();
+            matchCfg.mode = "2p_local";
+            matchCfg.startingHp = mpCfg.hp;
+            matchCfg.mazeShiftSec = mpCfg.shift;
+            matchCfg.targetWins = mpCfg.target;
+            matchCfg.p1Name = `${prefs.callsign} (Lam)`;
+            matchCfg.p2Name = "Người 2 (Đỏ)";
+            matchState.scores = [0, 0];
+            matchState.round = 1;
+            switchScene("gameplay");
+            startNewRound(false);
+          });
+
+        // Settings Scene & Sensitivity Controls
+        function syncSettingsUI() {
+          document.getElementById("rngSfxVol").value = Math.round(
+            prefs.sfxVol * 100,
+          );
+          document.getElementById("lblSfxVol").textContent =
+            `${Math.round(prefs.sfxVol * 100)}%`;
+
+          document.getElementById("rngBgmVol").value = Math.round(
+            prefs.bgmVol * 100,
+          );
+          document.getElementById("lblBgmVol").textContent =
+            `${Math.round(prefs.bgmVol * 100)}%`;
+
+          document.getElementById("btnToggleVibrate").textContent =
+            prefs.vibrate ? "📳 Đang Bật" : "📴 Đã Tắt";
+
+          const sensPct = Math.round(prefs.aimSensitivity * 100);
+          document.getElementById("rngAimSens").value = sensPct;
+          document.getElementById("lblAimSens").textContent =
+            `${prefs.aimSensitivity.toFixed(1)}x`;
+          document.getElementById("sensPreviewNeedle").style.transform =
+            `translate(0, -50%) rotate(${(prefs.aimSensitivity - 1) * 70}deg)`;
+
+          document.getElementById("btnSwapSticks").textContent = prefs.swapped
+            ? "Phải: Di Chuyển"
+            : "Trái: Di Chuyển";
+          document.getElementById("rngStickScale").value = Math.round(
+            prefs.stickScale * 100,
+          );
+          document.getElementById("lblStickScale").textContent =
+            `${Math.round(prefs.stickScale * 100)}%`;
+
+          // Sync In-Game Modal sliders too
+          document.getElementById("igAimSensRng").value = sensPct;
+          document.getElementById("igAimSensLbl").textContent =
+            `${prefs.aimSensitivity.toFixed(1)}x`;
+          document.getElementById("igSfxRng").value = Math.round(
+            prefs.sfxVol * 100,
+          );
+          document.getElementById("igSfxLbl").textContent =
+            `${Math.round(prefs.sfxVol * 100)}%`;
+          document.getElementById("igBgmRng").value = Math.round(
+            prefs.bgmVol * 100,
+          );
+          document.getElementById("igBgmLbl").textContent =
+            `${Math.round(prefs.bgmVol * 100)}%`;
+        }
+
+        document.getElementById("rngSfxVol").addEventListener("input", (e) => {
+          prefs.sfxVol = Number(e.target.value) / 100;
+          savePrefs();
+          syncSettingsUI();
+        });
+
+        document.getElementById("rngBgmVol").addEventListener("input", (e) => {
+          prefs.bgmVol = Number(e.target.value) / 100;
+          savePrefs();
+          syncSettingsUI();
+        });
+
+        document
+          .getElementById("btnToggleVibrate")
+          .addEventListener("click", () => {
+            prefs.vibrate = !prefs.vibrate;
+            if (prefs.vibrate) triggerHaptic(35);
+            savePrefs();
+            syncSettingsUI();
+          });
+
+        document.getElementById("rngAimSens").addEventListener("input", (e) => {
+          prefs.aimSensitivity = Number(e.target.value) / 100;
+          savePrefs();
+          syncSettingsUI();
+        });
+
+        document
+          .getElementById("btnSwapSticks")
+          .addEventListener("click", () => {
+            prefs.swapped = !prefs.swapped;
+            savePrefs();
+            applyStickLayout();
+            syncSettingsUI();
+          });
+
+        document
+          .getElementById("rngStickScale")
+          .addEventListener("input", (e) => {
+            prefs.stickScale = Number(e.target.value) / 100;
+            savePrefs();
+            applyStickLayout();
+            syncSettingsUI();
+          });
+
+        function enterStickEditMode() {
+          switchScene("gameplay");
+          document
+            .getElementById("inGameSettingsModal")
+            .classList.remove("active");
+          isEditingStickPos = true;
+          document.getElementById("stick-layer").classList.add("editing");
+          document.getElementById("hudEditBar").classList.add("active");
+        }
+
+        document
+          .getElementById("btnOpenCustomHud")
+          .addEventListener("click", () => {
+            if (units.length === 0) {
+              buildMaze(false);
+            }
+            enterStickEditMode();
+          });
+
+        document
+          .getElementById("btnResetStickPos")
+          .addEventListener("click", () => {
+            prefs.movePos = { x: 0.14, y: 0.77 };
+            prefs.aimPos = { x: 0.86, y: 0.77 };
+            savePrefs();
+            applyStickLayout();
+          });
+
+        document
+          .getElementById("btnSaveStickPos")
+          .addEventListener("click", () => {
+            isEditingStickPos = false;
+            document.getElementById("stick-layer").classList.remove("editing");
+            document.getElementById("hudEditBar").classList.remove("active");
+            savePrefs();
+            if (units.length === 0) switchScene("sceneSettings");
+          });
+
+        // In-Game Gear Modal & Round Controls
+        document
+          .getElementById("btnInGameGear")
+          .addEventListener("click", () => {
+            syncSettingsUI();
+            document
+              .getElementById("inGameSettingsModal")
+              .classList.add("active");
+          });
+
+        document
+          .getElementById("btnCloseInGameModal")
+          .addEventListener("click", () => {
+            document
+              .getElementById("inGameSettingsModal")
+              .classList.remove("active");
+          });
+
+        document
+          .getElementById("igAimSensRng")
+          .addEventListener("input", (e) => {
+            prefs.aimSensitivity = Number(e.target.value) / 100;
+            savePrefs();
+            syncSettingsUI();
+          });
+
+        document.getElementById("igSfxRng").addEventListener("input", (e) => {
+          prefs.sfxVol = Number(e.target.value) / 100;
+          savePrefs();
+          syncSettingsUI();
+        });
+
+        document.getElementById("igBgmRng").addEventListener("input", (e) => {
+          prefs.bgmVol = Number(e.target.value) / 100;
+          savePrefs();
+          syncSettingsUI();
+        });
+
+        document.getElementById("igSwapBtn").addEventListener("click", () => {
+          prefs.swapped = !prefs.swapped;
+          savePrefs();
+          applyStickLayout();
+        });
+
+        document
+          .getElementById("igEditHudBtn")
+          .addEventListener("click", enterStickEditMode);
+
+        document
+          .getElementById("btnIgNewRound")
+          .addEventListener("click", () => {
+            document
+              .getElementById("inGameSettingsModal")
+              .classList.remove("active");
+            if (net.role !== "client") startNewRound(false);
+          });
+
+        document
+          .getElementById("btnIgExitLobby")
+          .addEventListener("click", () => {
+            closeNetworkConnections();
+            switchScene("sceneLobby");
+          });
+
+        document
+          .getElementById("btnRoundToLobby")
+          .addEventListener("click", () => {
+            closeNetworkConnections();
+            switchScene("sceneLobby");
+          });
+
+        document
+          .getElementById("btnRoundNextNow")
+          .addEventListener("click", () => {
+            const target = matchCfg.targetWins;
+            const matchWinner =
+              target > 0 &&
+              (matchState.scores[0] >= target ||
+                matchState.scores[1] >= target);
+            if (matchWinner) {
+              matchState.scores = [0, 0];
+              matchState.round = 1;
+              if (net.role !== "client") startNewRound(false);
+            } else if (net.role !== "client") {
+              startNewRound(true);
+            }
+          });
+
+        window.onload = () => {
+          syncSettingsUI();
+          mainLoop();
+        };
+      })();
+    </script>
+  </body>
+</html>

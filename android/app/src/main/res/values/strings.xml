@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Nova Core</string>
+    <string name="title_activity_main">Nova Core</string>
+    <string name="package_name">com.xphung.novacore</string>
+    <string name="custom_url_scheme">com.xphung.novacore</string>
+</resources>
