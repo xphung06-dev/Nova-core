@@ -1,5 +1,8 @@
 name: Build Android APK
-on: [push, workflow_dispatch]
+on:
+  push:
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,11 +15,11 @@ jobs:
         with:
           distribution: "temurin"
           java-version: "21"
-      - name: Install & Sync Capacitor
+      - name: Install and Sync
         run: |
           npm install
           npx cap sync android
-      - name: Build Debug APK
+      - name: Build APK
         run: |
           cd android
           chmod +x gradlew
